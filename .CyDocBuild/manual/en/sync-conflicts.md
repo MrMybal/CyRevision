@@ -6,6 +6,8 @@ section: Workflows / Collaboration
 parent: sync-and-peers
 order: 27
 revision: 2
+previous: members-security
+next: shared-sync
 ---
 
 ## Identify a Sync conflict {#identify-a-sync-conflict}

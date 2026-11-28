@@ -20,8 +20,8 @@ def main():
     manifest = json.loads((engine.parent/'Documentation/DocData/manifest.json').read_text(encoding='utf-8'))
     routes = json.loads((engine.parent/'Documentation/DocData/routes.json').read_text(encoding='utf-8'))
     guides = [page['id'] for page in manifest['pages'] if page['locale'] == 'en']
-    assert len(guides) == 86 and len(manifest['pages']) == 172
-    assert len({page['id'] for page in manifest['pages']}) == 86
+    assert len(guides) == 87 and len(manifest['pages']) == 174
+    assert len({page['id'] for page in manifest['pages']}) == 87
     (ROOT/'artifacts').mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='cydoc-profile-', dir=ROOT/'artifacts') as temporary:
         process = subprocess.Popen([str(engine), '--native-backend', '--profile-dir', temporary],
@@ -59,8 +59,8 @@ def main():
                 state = request('state', workspace='help')
                 help_state = state['documentation']
                 assert help_state['language'] == locale and help_state['available']
-                assert help_state['reader'] == 'CyDoc' and help_state['total'] == 86
-                assert help_state['modules'] == ['image', 'gallery']
+                assert help_state['reader'] == 'CyDoc' and help_state['total'] == len(guides)
+                assert help_state['modules'] == ['image', 'gallery', 'graph']
                 for identifier in guides:
                     check_url(request('docs.open', topicId=identifier), locale, identifier)
                 for workspace, identifier in routes.items():
@@ -71,7 +71,7 @@ def main():
                 request('docs.open', topicId='getting-started', anchor='missing-section', expect_ok=False)
             request('app.language', language='en')
             check_url(request('docs.open', topicId='reference-server-api'), 'en', 'server-api')
-            print('PASS: 172 localized page links, all context routes, anchors/media, fallback and error handling via real IPC; no browser launched.')
+            print('PASS: 174 localized page links, all context routes, anchors/media, fallback and error handling via real IPC; no browser launched.')
         finally:
             try:
                 request('shutdown')

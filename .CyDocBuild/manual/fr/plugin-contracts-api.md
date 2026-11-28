@@ -7,6 +7,8 @@ parent: plugin-api
 kind: api
 order: 150
 sourceRevision: 1
+previous: plugin-api
+next: plugin-file-broker-api
 ---
 
 ## Cycle de vie {#lifecycle}

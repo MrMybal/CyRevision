@@ -5,11 +5,11 @@ description: Configurer l'assistant intégré, piloter les opérations réelles 
 section: Parcours / Code et ressources
 parent: code-and-ai
 order: 25
-sourceRevision: 3
+sourceRevision: 4
 ---
 
 ## Architecture {#architecture}
-CyRevision compile les sources CyMCPSDK 0.7.1 (révision de développement `34d4bcae126bc83d1a2925b5047dac36e3d09d92`), épinglées dans `native/cymcp.lock.json`. Modules retenus : Core, Platform, Http, MCP et AI. Local est inutile pour contacter des installations Ollama/LM Studio existantes. ChatUI exige des API composer/transcript absentes du CyUI épinglé : les interfaces Avalonia et ImGui affichent donc les événements du service Conversation. Les anciens assistants, profils MCP et options de lancement sont conservés. CyToolsCore était absent.
+CyRevision compile les sources CyMCPSDK 0.7.5 (révision de développement `35d2d4fd85982d3d0ba278594e85fa37f325b4f2`), épinglées dans `native/cymcp.lock.json`. Modules retenus : Core, Platform, Http, MCP et AI. Local est inutile pour contacter des installations Ollama/LM Studio existantes. ChatUI exige des API composer/transcript absentes du CyUI épinglé : les interfaces Avalonia et ImGui affichent donc les événements du service Conversation. Les anciens assistants, profils MCP et options de lancement sont conservés. CyToolsCore était absent.
 
 Le même registre lié au projet appelle les vrais services de l'application depuis le chat, le CLI et MCP. Le mode autonome couvre Git/LFS, fichiers, recherche et sauvegardes. L'instance graphique expose aussi ses parcours validés via `app.*` : PR/CI, synchronisation, VPN/Swarm, membres, fichiers/chat, builds, plugins, intégrations moteurs et préférences. Ces outils appellent les mêmes actions et services que l'interface, sans simulation séparée. Les opérations graphiques nécessitent `--instance` et n'existent pas en mode autonome.
 
@@ -83,6 +83,8 @@ Instance graphique : Start local MCP affiche directement `http://127.0.0.1:PORT/
 ```
 La dernière commande crée un serveur autonome, pas une connexion à l'interface ouverte. Gardez le processus actif ; Ctrl+C l'arrête. Une terminaison forcée peut laisser un descripteur périmé, sans rejeu d'opération. Les transports SDK proposent STDIO et HTTP/MCP local avec authentification selon le profil, avec comportements SSE/abonnements finis. Tous les clients tiers ne gèrent pas notifications ou reprise de flux : TTL et actualisation explicite restent disponibles.
 
+Le serveur HTTP actif publie aussi `/.well-known/cymcp` sans jeton dans tous les profils. Cette annonce contient uniquement le nom de l’application, la version du serveur SDK, le chemin `/mcp` et le booléen `requiresToken`. CyMCPHub gère le scan des ports locaux ; CyRevision ne scanne aucun port. Free et Local contrôlé sont identifiés comme actifs ; Jeton seul et Protégé comme exigeant une authentification. La découverte n’énumère aucun outil. `/mcp` accepte uniquement JSON-RPC MCP ; les requêtes SDK/CLI conservent leurs permissions de profil sur `/v1`.
+
 ## Outils externes {#remote-tools}
 Réutilisez la configuration du serveur externe sélectionné dans MCP. Activez projet MCP et serveur puis indiquez des noms exacts autorisés ; la liste interdite prévaut. Connect selected MCP profile enregistre uniquement cette liste sous des noms stables `remote_…`. Local contrôlé et Protégé exigent aussi droits outils externes/écriture/réseau et confirmation de chaque appel, même en lecture. Free et Jeton seul n'exigent pas ces accords supplémentaires. Les serveurs/outils désactivés ou non configurés restent indisponibles. Redémarrez le SDK pour remplacer une connexion.
 
@@ -100,7 +102,7 @@ Les gros résultats retournent une ressource privée conservée temporairement. 
 Cache découverte/lecture : TTL 30 secondes, 0 le désactive. Notifications et mesures JSONL de métadonnées sont deux options séparées. `project.refresh` invalide snapshots et caches externes ; `app.refresh` actualise aussi l'interface. Pas de cache/rejeu des mutations. Budget de contexte API : 0 illimité ; une limite conserve l'historique sauvegardé intégral, l'instruction système et le groupe d'outils actif complet, en écartant seulement l'ancien contexte des requêtes API. Un groupe actif trop grand échoue sans suppression de résultat. Aucun résumé inventé.
 
 ## Compilation et vérification {#build}
-Windows : `powershell -NoProfile -File scripts/build-native-v2.ps1` compile le SDK épinglé et publie interface + CLI. SDK seul : `scripts/build-cymcp.ps1`. Linux/macOS : `bash scripts/build-cymcp.sh`, CMake 3.24+, C++20 et développement libcurl sur l'architecture cible. Les scripts de release incluent CLI/runtime. En compilation croisée, fournissez le runtime de la bonne cible via `CyMcpNativeRuntimeDirectory`, jamais la DLL de l'hôte.
+Windows : `powershell -NoProfile -File scripts/build-native-v2.ps1` compile le SDK épinglé et publie interface + CLI. SDK seul : `scripts/build-cymcp.ps1`. Windows exige également les fichiers de développement libcurl : utilisez `-CurlRoot CHEMIN` ou `CURL_ROOT`, ou l’installation `.tools/curl/win-x64` de l’application. libcurl doit utiliser le même runtime MSVC statique (`/MT`) que le pont ; `-CurlSource CHEMIN_SOURCE_CURL` compile une bibliothèque statique Schannel adaptée. Cette compilation n’exige aucune DLL TLS supplémentaire. Linux/macOS : `bash scripts/build-cymcp.sh`, CMake 3.24+, C++20 et développement libcurl sur l'architecture cible. Les scripts de release incluent CLI/runtime. En compilation croisée, fournissez le runtime de la bonne cible via `CyMcpNativeRuntimeDirectory`, jamais la DLL de l'hôte.
 ```text
 python scripts/verify-cymcp-snapshot.py
 python scripts/test_cymcp_integration.py --cli artifacts/native-v2/Cli/CyRevision.Cli.exe

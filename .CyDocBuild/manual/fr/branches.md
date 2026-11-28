@@ -6,6 +6,8 @@ section: Parcours / Git
 parent: git-workflow
 order: 9
 sourceRevision: 2
+previous: git-workflow
+next: git-history
 ---
 
 ## Inspecter ou changer {#inspect-versus-switch}

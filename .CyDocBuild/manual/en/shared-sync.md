@@ -6,6 +6,8 @@ section: Workflows / Collaboration
 parent: sync-and-peers
 order: 28
 revision: 2
+previous: sync-conflicts
+next:
 ---
 
 ## Create a share {#create-a-share}

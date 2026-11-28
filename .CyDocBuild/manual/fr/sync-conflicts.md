@@ -6,6 +6,8 @@ section: Parcours / Collaboration
 parent: sync-and-peers
 order: 27
 sourceRevision: 2
+previous: members-security
+next: shared-sync
 ---
 
 ## Identifier un conflit Sync {#identify-a-sync-conflict}

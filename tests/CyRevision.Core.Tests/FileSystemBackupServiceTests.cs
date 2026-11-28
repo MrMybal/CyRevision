@@ -6,6 +6,39 @@ namespace CyRevision.Core.Tests;
 public sealed class FileSystemBackupServiceTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "CyRevisionBackupTests", Guid.NewGuid().ToString("N"));
+    private sealed class AdjustableClock(DateTimeOffset value) : TimeProvider
+    {
+        public DateTimeOffset Value { get; set; } = value;
+        public override DateTimeOffset GetUtcNow() => Value;
+    }
+
+    [Theory]
+    [InlineData(RetentionMode.Permanent, 3)]
+    [InlineData(RetentionMode.LimitedVersions, 2)]
+    [InlineData(RetentionMode.CurrentStateOnly, 1)]
+    public async Task FrozenOrRewoundClockKeepsNewestBackupAfterReopeningStore(RetentionMode mode, int expected)
+    {
+        string source = Path.Combine(_root, "clock-source");
+        Directory.CreateDirectory(source);
+        BackupStoreOptions options = new(Path.Combine(_root, "clock-store"));
+        AdjustableClock clock = new(DateTimeOffset.UtcNow);
+        Guid project = Guid.NewGuid();
+        BackupSnapshot? newest = null;
+        for (int version = 0; version < 3; version++)
+        {
+            if (version == 2) clock.Value = clock.Value.AddMinutes(-5);
+            await File.WriteAllTextAsync(Path.Combine(source, "data.txt"), "version " + version);
+            FileSystemBackupService reopened = new(options, clock);
+            newest = await reopened.CreateSnapshotAsync(project, source, new RetentionPolicy(mode, 2));
+        }
+        FileSystemBackupService service = new(options, clock);
+        IReadOnlyList<BackupSnapshot> snapshots = await service.GetSnapshotsAsync(project);
+        Assert.Equal(expected, snapshots.Count);
+        Assert.Equal(newest!.SnapshotId, snapshots[0].SnapshotId);
+        string restore = Path.Combine(_root, "clock-restore");
+        await service.RestoreSnapshotAsync(snapshots[0].SnapshotId, restore);
+        Assert.Equal("version 2", await File.ReadAllTextAsync(Path.Combine(restore, "data.txt")));
+    }
 
     [Fact]
     public async Task SnapshotsAreDeduplicatedListedAndRestored()

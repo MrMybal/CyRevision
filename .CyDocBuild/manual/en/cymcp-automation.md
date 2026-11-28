@@ -5,11 +5,11 @@ description: Configure the integrated assistant, automate real project operation
 section: Workflows / Code and assets
 parent: code-and-ai
 order: 25
-revision: 3
+revision: 4
 ---
 
 ## Architecture {#architecture}
-CyRevision compiles CyMCPSDK 0.7.1 (development revision `34d4bcae126bc83d1a2925b5047dac36e3d09d92`) from the source snapshot pinned in `native/cymcp.lock.json`. Core, Platform, Http, MCP and AI are linked into the native bridge. Local is not needed: existing Ollama and LM Studio endpoints can be used without embedding a model runtime. ChatUI requires newer CyUI composer/transcript APIs than the application's pinned CyUI; the existing Avalonia and ImGui interfaces therefore render SDK Conversation events. Existing assistants, MCP profiles and launch options remain available. CyToolsCore was not present.
+CyRevision compiles CyMCPSDK 0.7.5 (development revision `35d2d4fd85982d3d0ba278594e85fa37f325b4f2`) from the source snapshot pinned in `native/cymcp.lock.json`. Core, Platform, Http, MCP and AI are linked into the native bridge. Local is not needed: existing Ollama and LM Studio endpoints can be used without embedding a model runtime. ChatUI requires newer CyUI composer/transcript APIs than the application's pinned CyUI; the existing Avalonia and ImGui interfaces therefore render SDK Conversation events. Existing assistants, MCP profiles and launch options remain available. CyToolsCore was not present.
 
 One project-bound registry calls the actual application services. Chat, the console companion and external MCP share its validation, permissions and handlers. Headless operations cover Git/LFS, files, code search and backups. The open desktop also exposes its reviewed workflows through `app.*`: PR/CI, synchronization, VPN/Swarm, members, files/chat, builds, plugins, engine integrations and preferences. These live bindings use the same view-model actions and preference service as the GUI, not a separate simulated implementation. Live operations require `--instance`; they are unavailable in a headless process.
 
@@ -96,6 +96,8 @@ Live instance: click Start local MCP and copy the displayed `http://127.0.0.1:PO
 
 The last command starts a headless loopback instance, not the open GUI. Keep it running and stop it with Ctrl+C. A forced process termination may leave a stale descriptor; a stale descriptor never restarts an operation. The SDK transports support STDIO and local HTTP/MCP with profile-dependent authentication, with finite SSE/subscription behavior; do not assume every third-party client supports notifications or resumable streams. TTL and explicit refresh remain available.
 
+The running HTTP server also publishes `/.well-known/cymcp` without a token in every profile. It contains only the application name, SDK server version, `/mcp` path and `requiresToken` flag. CyMCPHub owns local port scanning; CyRevision does not scan ports. Free and Local controlled are identified as active; Token only and Protected are identified as requiring authentication. Discovery does not enumerate tools. `/mcp` accepts MCP JSON-RPC only; SDK/CLI requests keep their existing profile permissions on `/v1`.
+
 ## External tools {#remote-tools}
 Reuse the selected external server configuration in the MCP tab. Enable project MCP and the server, and enter exact allowed tool names; the deny list wins. Connect selected MCP profile registers only that whitelist with stable `remote_…` names. Local controlled and Protected additionally require external-tool/write/network grants and confirmation for every forwarded call, including reads. Free and Token only do not ask for those extra grants or confirmations. Disabled/unconfigured servers and tools remain unavailable. Restart the SDK to replace a connection.
 
@@ -113,7 +115,7 @@ Oversized results return a private retained resource. Read its manifest, then fo
 Discovery/read cache TTL defaults to 30 seconds (`0` disables it). Change notifications and metadata-only JSONL measurements are separately opt-in. `project.refresh` invalidates snapshots and external discovery/read caches; `app.refresh` also refreshes the real desktop. Mutations are not cached or replayed. API context budget defaults to 0 (unlimited); a nonzero byte budget preserves the full saved transcript, system instruction and complete active tool group, evicting only older context from API requests. Oversized active groups fail rather than dropping results. No summary is invented.
 
 ## Build and validation {#build}
-Windows: `powershell -NoProfile -File scripts/build-native-v2.ps1` source-builds the pinned SDK and publishes GUI plus CLI. SDK alone: `scripts/build-cymcp.ps1`. Linux/macOS: `bash scripts/build-cymcp.sh` requires CMake 3.24+, C++20 and libcurl development files, on the target architecture; the existing release scripts include the CLI and runtime. Cross-architecture native binaries must be built on that target or supplied with `CyMcpNativeRuntimeDirectory`, never replaced by the host DLL.
+Windows: `powershell -NoProfile -File scripts/build-native-v2.ps1` source-builds the pinned SDK and publishes GUI plus CLI. SDK alone: `scripts/build-cymcp.ps1`. Windows also requires libcurl development files; use `-CurlRoot PATH` or `CURL_ROOT`, or the application’s `.tools/curl/win-x64` installation. libcurl must match the bridge’s static MSVC runtime (`/MT`); `-CurlSource PATH_TO_CURL_SOURCE` builds a matching static Schannel library. That build needs no additional TLS DLLs. Linux/macOS: `bash scripts/build-cymcp.sh` requires CMake 3.24+, C++20 and libcurl development files, on the target architecture; the existing release scripts include the CLI and runtime. Cross-architecture native binaries must be built on that target or supplied with `CyMcpNativeRuntimeDirectory`, never replaced by the host DLL.
 
 Local regression commands:
 ```text

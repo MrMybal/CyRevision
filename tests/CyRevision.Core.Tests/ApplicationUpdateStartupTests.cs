@@ -103,6 +103,7 @@ public sealed class ApplicationUpdateStartupTests
     }
 
     [Theory]
+    [InlineData("_applicationInitializationSucceeded")]
     [InlineData("_hasCheckedForUpdates")]
     [InlineData("_hasUpdateCheckFailed")]
     [InlineData("_updateCheckRevision")]
@@ -134,33 +135,18 @@ public sealed class ApplicationUpdateStartupTests
         busy.SetValue(fixture.Model, false);
     }
 
-    private sealed class UpdateHandler : HttpMessageHandler
+    private sealed class UpdateHandler : ICyInstallerProcess
     {
         public int Requests { get; private set; }
-        public TaskCompletionSource<HttpResponseMessage> Response { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        public void Complete(string version) => Response.TrySetResult(new(HttpStatusCode.OK)
+        public TaskCompletionSource<CyInstallerResult> Response { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public void Complete(string version) => Response.TrySetResult(new(
+            ReleaseVersion.Parse(version).CompareTo(ReleaseVersion.Parse("0.1.32")) > 0 ? 100 : 0,
+            JsonSerializer.SerializeToElement(new { type = "result", code = ReleaseVersion.Parse(version).CompareTo(ReleaseVersion.Parse("0.1.32")) > 0 ? 100 : 0,
+                latest_version = version, status = "engine_result", message = "Engine check", changelog = new[] { new { notes = "Improved startup updates." } } })));
+        public Task<CyInstallerResult> RunAsync(string executable, IReadOnlyList<string> args, CancellationToken token)
         {
-            Content = new StringContent(JsonSerializer.Serialize(new
-            {
-                tag_name = "v" + version, draft = false, prerelease = false,
-                html_url = "https://github.com/MrMybal/CyRevision/releases/tag/v" + version,
-                body = "Improved startup updates.",
-                assets = new[]
-                {
-                    new { name = $"CyRevision-Setup-{version}-win-x64.exe", browser_download_url = $"https://github.com/MrMybal/CyRevision/releases/download/v{version}/CyRevision-Setup-{version}-win-x64.exe", size = 10 },
-                    new { name = $"CyRevision-{version}-linux-x64.deb", browser_download_url = $"https://github.com/MrMybal/CyRevision/releases/download/v{version}/CyRevision-{version}-linux-x64.deb", size = 10 },
-                    new { name = $"CyRevision-{version}-osx-arm64.dmg", browser_download_url = $"https://github.com/MrMybal/CyRevision/releases/download/v{version}/CyRevision-{version}-osx-arm64.dmg", size = 10 },
-                    new { name = $"CyRevision-{version}-osx-x64.dmg", browser_download_url = $"https://github.com/MrMybal/CyRevision/releases/download/v{version}/CyRevision-{version}-osx-x64.dmg", size = 10 },
-                    new { name = $"CyRevision-Setup-{version}-win-arm64.exe", browser_download_url = $"https://github.com/MrMybal/CyRevision/releases/download/v{version}/CyRevision-Setup-{version}-win-arm64.exe", size = 10 },
-                    new { name = $"CyRevision-{version}-linux-arm64.deb", browser_download_url = $"https://github.com/MrMybal/CyRevision/releases/download/v{version}/CyRevision-{version}-linux-arm64.deb", size = 10 }
-                }
-            }), Encoding.UTF8, "application/json")
-        });
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-        {
-            Requests++;
-            Assert.EndsWith("/releases/latest", request.RequestUri!.AbsoluteUri, StringComparison.Ordinal);
-            return Response.Task.WaitAsync(cancellationToken);
+            if (args.Contains("check")) { Requests++; return Response.Task.WaitAsync(token); }
+            return Task.FromResult(new CyInstallerResult(0, JsonSerializer.SerializeToElement(new { type = "result", code = 0 })));
         }
     }
 
@@ -181,7 +167,7 @@ public sealed class ApplicationUpdateStartupTests
     {
         private readonly string _root = Path.Combine(Path.GetTempPath(), "CyRevisionUpdateTests", Guid.NewGuid().ToString("N"));
         private readonly ApplicationLogService _log;
-        private readonly HttpClient _http;
+
         public BlockingCatalog Catalog { get; } = new();
         public UpdateHandler Handler { get; } = new();
         public MainWindowViewModel Model { get; }
@@ -191,9 +177,13 @@ public sealed class ApplicationUpdateStartupTests
             ApplicationPaths paths = new(Path.Combine(_root, "config"), Path.Combine(_root, "data"), Path.Combine(_root, "cache"));
             Directory.CreateDirectory(paths.ConfigurationDirectory);
             _log = new(paths.DataDirectory);
-            _http = new(Handler);
-            ApplicationUpdateService updates = new(new Uri("https://github.com/MrMybal/CyRevision"), ReleaseVersion.Parse("0.1.32"), _http);
-            GitCliRepositoryService git = new();
+            string engine = Path.Combine(_root, "_cyinstall"); Directory.CreateDirectory(engine);
+            foreach (var name in OperatingSystem.IsWindows() ? new[] { "cyinstall.exe", "cyinstall-ui.exe" } : new[] { "cyinstall", "cyinstall-ui" }) File.WriteAllText(Path.Combine(engine, name), "fixture");
+            File.WriteAllText(Path.Combine(engine, "app-install.json"), JsonSerializer.Serialize(new { app_id = ApplicationUpdateService.AppId }));
+            ApplicationUpdateService updates = new(_root, ReleaseVersion.Parse("0.1.32"), Handler);
+            // Update startup must also work without Git installed. Keep this
+            // fixture independent of external Git/LFS process startup times.
+            GitCliRepositoryService git = new("__CyRevision_UpdateFixture_NoGit__");
             JsonDiscordAgentStore discordStore = new(paths.DiscordDirectory);
             DiscordProjectAgent discord = new(new GitDiscordProjectSnapshotProvider(git), discordStore, new DiscordWebhookClient());
             WireGuardConfigService vpnConfig = new(paths.VpnDirectory);
@@ -215,7 +205,7 @@ public sealed class ApplicationUpdateStartupTests
         public async ValueTask DisposeAsync()
         {
             await Model.DisposeAsync();
-            _http.Dispose();
+
             _log.Dispose();
             if (Directory.Exists(_root)) Directory.Delete(_root, recursive: true);
         }

@@ -10,10 +10,10 @@ import time
 
 ROOT = Path(__file__).resolve().parent.parent
 
-def run(kind, themes, split=False, comfortable=False, locale='en'):
-    executable = ROOT / 'artifacts/native-v2/CyRevision.Desktop.exe'
+def run(kind, themes, split=False, comfortable=False, locale='en', executable=None, output=None):
+    executable = (executable or ROOT / 'artifacts/native-v2/CyRevision.Desktop.exe').resolve()
     frontend = executable.with_name('CyRevision.Native.exe')
-    output = ROOT / 'artifacts/ui-preview-checks'
+    output = (output or ROOT / 'artifacts/ui-preview-checks').resolve()
     output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='text-preview-', dir=ROOT / 'artifacts') as temporary:
         root = Path(temporary)
@@ -106,5 +106,7 @@ if __name__ == '__main__':
     parser.add_argument('--side-by-side', action='store_true')
     parser.add_argument('--comfortable', action='store_true')
     parser.add_argument('--locale', choices=['en', 'fr'], default='en')
+    parser.add_argument('--app', type=Path, help='Managed engine beside the native frontend to verify')
+    parser.add_argument('--output-dir', type=Path, help='Capture directory')
     args = parser.parse_args()
-    run(args.kind, args.themes, args.side_by_side, args.comfortable, args.locale)
+    run(args.kind, args.themes, args.side_by_side, args.comfortable, args.locale, args.app, args.output_dir)

@@ -183,7 +183,7 @@ def run(executable, capture_native=None, capture_output=None):
             request("workspace", workspace="changes")
             request("shutdown")
             process.wait(timeout=15)
-            assert process.returncode == 0
+            assert process.returncode == 0, f'Backend shutdown failed ({process.returncode}): {"".join(stderr[-30:])}'
             if capture_native:
                 capture_started=time.time()
                 capture = subprocess.run([str(capture_native), "--backend", str(executable), "--profile-dir", str(root / "profile"), "--open-window", "history", "--open-window", "code", "--verify-multi-window", "--verify-tray", "--capture", str(capture_output)], timeout=45, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))

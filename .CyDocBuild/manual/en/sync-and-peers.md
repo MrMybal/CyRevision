@@ -5,6 +5,8 @@ description: Run an isolated Syncthing instance and exchange signed Git/LFS data
 section: Workflows / Collaboration
 order: 26
 revision: 2
+previous:
+next: members-security
 ---
 
 ## Isolated syncthing {#isolated-syncthing}

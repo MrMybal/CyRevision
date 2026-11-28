@@ -22,9 +22,9 @@ test('complete translations, no placeholders, product identity and verified rele
   validateTranslations();const broken=structuredClone(copy);delete broken.fr['hero.body'];assert.throws(()=>validateTranslations(broken));
   broken.fr['hero.body']='';assert.throws(()=>validateTranslations(broken));
   assert.ok(Object.keys(copy.en).length>100);
-  assert.match(destinations.release,/CyRevision\/releases\/tag\/v0\.1\.34$/);
-  assert.equal(packages.length,5);assert.equal(new Set(packages.flatMap(p=>p.slice(1))).size,10);
-  assert.ok(packages.every(p=>p.slice(1).every(name=>name.includes('0.1.34'))));
+  assert.match(destinations.release,/CyRevision\/releases\/tag\/v0\.1\.38$/);
+  assert.equal(packages.length,2);assert.equal(new Set(packages.flatMap(p=>p.slice(1))).size,4);
+  assert.ok(packages.every(p=>p.slice(1).every(name=>name.includes('0.1.38'))));
   for(const locale of ['en','fr'])for(const [key,value]of Object.entries(copy[locale]))assert.ok(!/TODO|PLACEHOLDER|APP_NAME|lorem ipsum/i.test(value),key);
 });
 test('English prerender, landmarks, complete captures and local resources without JavaScript',async()=>{
@@ -98,7 +98,7 @@ test('French viewer captions/counts and all eight image sources follow the selec
   }finally{await finish(w);}
 });
 test('artifact boundaries, genuine unchanged manual, two locales and local classic-script bootstrap',async()=>{
-  const checked=await verifyArtifact();assert.equal(checked.pages,172);
+  const checked=await verifyArtifact();assert.equal(checked.pages,174);
   const lock=JSON.parse(await fs.readFile(path.join(root,'.CyDocBuild/export.lock.json'),'utf8'));
   for(const [name,digest]of Object.entries(lock.files))assert.equal(hash(await fs.readFile(path.join(output,'manual',name))),digest,name);
   const names=(await files(output)).map(file=>path.relative(output,file).replaceAll('\\','/'));

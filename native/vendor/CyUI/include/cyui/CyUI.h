@@ -23,8 +23,18 @@
 #include "cyui/Widgets.h"
 #include "cyui/Gallery.h"
 
-#define CYUI_VERSION "1.2.0"
-#define CYUI_VERSION_NUM 10200
+#define CYUI_VERSION "1.3.0"
+#define CYUI_VERSION_NUM 10300
+
+#if defined(CYUI_HAS_HIERARCHY)
+#include "cyui/modules/Hierarchy.h"
+#endif
+#if defined(CYUI_HAS_DATAVIEW)
+#include "cyui/modules/DataView.h"
+#endif
+#if defined(CYUI_HAS_FILEPICKER)
+#include "cyui/modules/FilePicker.h"
+#endif
 
 // Optional modules selected by the linked CMake targets.
 #if defined(CYUI_HAS_CANVAS)
@@ -72,8 +82,38 @@
 #if defined(CYUI_HAS_DIAGNOSTICS)
 #include "cyui/modules/Diagnostics.h"
 #endif
+#if defined(CYUI_HAS_TERMINAL)
+#include "cyui/modules/Terminal.h"
+#endif
+#if defined(CYUI_HAS_HEXVIEW)
+#include "cyui/modules/HexView.h"
+#endif
 #if defined(CYUI_HAS_DOCUMENTVIEWS)
 #include "cyui/modules/DocumentViews.h"
+#endif
+#if defined(CYUI_HAS_DOCUMENTEDITOR)
+#include "cyui/modules/DocumentEditor.h"
+#endif
+#if defined(CYUI_HAS_DATAGRID)
+#include "cyui/modules/DataGrid.h"
+#endif
+#if defined(CYUI_HAS_SPREADSHEET)
+#include "cyui/modules/Spreadsheet.h"
+#endif
+#if defined(CYUI_HAS_RICHDOCUMENT)
+#include "cyui/modules/RichDocument.h"
+#endif
+#if defined(CYUI_HAS_OFFICEIO)
+#include "cyui/modules/OfficeIO.h"
+#endif
+#if defined(CYUI_HAS_DOCUMENTWEB)
+#include "cyui/modules/DocumentWeb.h"
+#endif
+#if defined(CYUI_HAS_DOCUMENTIO)
+#include "cyui/modules/DocumentIO.h"
+#endif
+#if defined(CYUI_HAS_MEDIA)
+#include "cyui/modules/Media.h"
 #endif
 
 #if defined(CYUI_HAS_WEB)

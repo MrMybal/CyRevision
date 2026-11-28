@@ -39,9 +39,13 @@ void Workspace::field(const char* name,const char* label,bool multiline){
     if(text(item,"kind")=="enum")for(const auto& option:item.value("options",Json::array()))property.choices.push_back(display(option));
     cyui::ScopedDisabled disabled(busy());
     for(const auto& proposal:cyui::inspector("##field",view.state,{&property,1},view.revision)){
-        auto proposed=std::visit([](const auto& value){return Json(value);},proposal.edit.value);
-        if(proposal.edit.phase==cyui::EditPhase::cancel)draftValues_.erase(name);
-        else if(proposal.edit.phase==cyui::EditPhase::update)draftValues_[name]=proposed;
+        if(proposal.edit.phase==cyui::EditPhase::cancel){draftValues_.erase(name);continue;}
+        // CyUI 1.3 also exposes composite values. This IPC field contract remains bool/string.
+        Json proposed;
+        if(const auto* boolean=std::get_if<bool>(&proposal.edit.value))proposed=*boolean;
+        else if(const auto* string=std::get_if<std::string>(&proposal.edit.value))proposed=*string;
+        else continue;
+        if(proposal.edit.phase==cyui::EditPhase::update)draftValues_[name]=proposed;
         else if(proposal.edit.committed()){draftValues_[name]=proposed;send({{"command","set"},{"property",name},{"value",proposed}});lastPoll_=0;}
     }
 }

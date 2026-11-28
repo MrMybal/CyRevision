@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.1.38] - 2026-11-28
+<!-- cyinstaller: severity=recommended -->
+
+### Changed
+- Use the official CyInstaller 0.1.0 release engine with explicit GitHub/HTTPS and SHA-256 verification, without publisher signing keys.
+- Deliver Windows/Linux offline installers, managed Debian packages and autonomous portable archives with per-copy data and updater state.
+- Preserve application identity, installed data, normal shutdown, startup confirmation and rollback; document manual migration for earlier signed installations.
+- Include CyUI 1.3.0, CyMCPSDK 0.7.5, backup ordering fixes and the bilingual CyDoc 0.2.0 manual.
+
+## [0.1.37] - 2026-11-26
+<!-- cyinstaller: severity=recommended -->
+
+### Changed
+- Delegate application update checks, signed downloads, installation, relaunch and rollback to CyInstaller.
+- Preserve existing configuration and projects during the first setup in a distinct installation folder.
+- Update the source-built CyMCPSDK to 0.7.5 with public local MCP discovery and preserved access profiles.
+
 ## 0.1.35 Alpha — 2026-11-19
 
 - added the source-pinned CyMCPSDK assistant with streaming, conversation checkpoints and the console companion;

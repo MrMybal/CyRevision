@@ -103,7 +103,9 @@ def run(cli):
         def invoke(name, args, *flags, code=0): return call("invoke", name, "--arguments", json.dumps(args), *flags, code=code)[-1]
         check(len(call("list")[-1]["result"]) >= 34, "CLI shared registry")
         check(call("schema", "file.write")[-1]["result"]["inputSchema"]["required"] == ["path", "text", "expectedSha256"], "CLI schema")
-        check(invoke("project.info", {})["result"]["value"]["sdkVersion"] == "0.7.1", "source SDK revision")
+        sdk = invoke("project.info", {})["result"]["value"]
+        lock = json.loads((ROOT / "native/cymcp.lock.json").read_text(encoding="utf-8-sig"))
+        check(sdk["sdkVersion"] == lock["version"] and sdk["sdkRevision"] == lock["revision"], "source SDK version and exact revision")
         check(invoke("file.read", {"path": "notes.txt"})["result"]["value"]["text"].startswith("synthetic"), "real file read")
         invoke("file.read", {"path": "../outside"}, code=3); invoke("file.read", {"path": ".env"}, code=3)
         check(not invoke("code.search", {"text": "SYNTHETIC_PRIVATE_MARKER"})["result"]["value"]["items"], "private paths excluded from search")

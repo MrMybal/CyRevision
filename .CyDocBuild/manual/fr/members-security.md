@@ -6,6 +6,8 @@ section: Parcours / Collaboration
 parent: sync-and-peers
 order: 30
 sourceRevision: 2
+previous: sync-and-peers
+next: sync-conflicts
 ---
 
 ## Emplacement {#location}

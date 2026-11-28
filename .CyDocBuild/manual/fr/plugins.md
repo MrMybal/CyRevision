@@ -5,6 +5,8 @@ description: Activer explicitement les fournisseurs sans lier tous les outils.
 section: Extensions
 order: 36
 sourceRevision: 2
+previous:
+next: unreal-plugin
 ---
 
 ## Trouver et activer {#locate-and-enable}

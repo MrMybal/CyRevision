@@ -6,7 +6,9 @@ param(
     [ValidateSet('Release')]
     [string]$Configuration = 'Release',
 
-    [switch]$SkipTests
+    [switch]$SkipTests,
+    [string]$CyInstallerEngineDirectory='',
+    [switch]$CompileOnly
 )
 
 Set-StrictMode -Version Latest
@@ -60,7 +62,6 @@ $desktopProject = Join-Path $repositoryRoot 'src\CyRevision.Desktop\CyRevision.D
 $agentProject = Join-Path $repositoryRoot 'src\CyRevision.Discord.Agent\CyRevision.Discord.Agent.csproj'
 $buildAgentProject = Join-Path $repositoryRoot 'src\CyRevision.Build.Agent\CyRevision.Build.Agent.csproj'
 $solution = Join-Path $repositoryRoot 'CyRevision.sln'
-$installerScript = Join-Path $repositoryRoot 'installer\windows\CyRevision.iss'
 $releaseRoot = Join-Path $repositoryRoot "artifacts\release\$Version"
 $publishDirectory = Join-Path $releaseRoot 'win-x64'
 $agentPublishDirectory = Join-Path $publishDirectory 'Agent'
@@ -78,7 +79,7 @@ if (Test-Path -LiteralPath $releaseRoot)
         throw "The release output path is outside the expected artifacts directory: $resolvedReleaseRoot"
     }
 
-    Remove-Item -LiteralPath $resolvedReleaseRoot -Recurse -Force
+    throw "Release output exists; preserve it and choose a fresh version: $resolvedReleaseRoot"
 }
 
 New-Item -ItemType Directory -Path $publishDirectory -Force | Out-Null
@@ -129,7 +130,7 @@ Invoke-NativeCommand 'dotnet' @(
     '/p:DebugSymbols=false'
 )
 
-& (Join-Path $PSScriptRoot 'build-native-v2.ps1') -SkipManagedBuild -OutputDirectory $publishDirectory
+& (Join-Path $PSScriptRoot 'build-native-v2.ps1') -SkipManagedBuild -OutputDirectory $publishDirectory -Version $Version
 Invoke-NativeCommand 'dotnet' @('publish',(Join-Path $repositoryRoot 'src/CyRevision.Cli/CyRevision.Cli.csproj'),'-c',$Configuration,'--runtime','win-x64','--self-contained','true','-o',(Join-Path $publishDirectory 'Cli'),"/p:Version=$Version",'/p:DebugType=None','/p:DebugSymbols=false')
 
 Copy-Item -LiteralPath (Join-Path $repositoryRoot 'LICENSE') -Destination $publishDirectory
@@ -139,42 +140,20 @@ Copy-Item -LiteralPath (Join-Path $repositoryRoot 'README.md') -Destination $pub
 Get-ChildItem -LiteralPath $publishDirectory -Filter '*.pdb' -File -Recurse | Remove-Item -Force
 Invoke-NativeCommand 'python' @((Join-Path $repositoryRoot 'scripts/audit-release-privacy.py'), '--tree', $publishDirectory)
 
-Compress-Archive -Path (Join-Path $publishDirectory '*') -DestinationPath $portableArchive -CompressionLevel Optimal
+if ($CompileOnly) { Write-Output "Compiled payload: $publishDirectory"; return }
 
-$innoCompilerCandidates = @(
-    (Join-Path $repositoryRoot '.tools\Inno Setup 6\ISCC.exe'),
-    (Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'),
-    (Join-Path $env:ProgramFiles 'Inno Setup 6\ISCC.exe')
-)
-$innoCommand = Get-Command ISCC.exe -ErrorAction SilentlyContinue
-if ($innoCommand)
-{
-    $innoCompilerCandidates = @($innoCommand.Source) + $innoCompilerCandidates
-}
-
-$innoCompiler = $innoCompilerCandidates |
-    Where-Object { $_ -and (Test-Path -LiteralPath $_) } |
-    Select-Object -First 1
-if (-not $innoCompiler)
-{
-    throw 'Inno Setup 6 was not found. Install it with: choco install innosetup -y'
-}
-
-Invoke-NativeCommand $innoCompiler @(
-    "/DAppVersion=$Version",
-    "/DSourceDir=$publishDirectory",
-    "/DOutputDir=$releaseRoot",
-    $installerScript
-)
+$cyInstallerOutput=Join-Path $releaseRoot 'cyinstaller'
+& (Join-Path $PSScriptRoot 'package-cyinstaller.ps1') -Version $Version -AppDirectory $publishDirectory -OutputDirectory $cyInstallerOutput -EngineDirectory $CyInstallerEngineDirectory
+Get-ChildItem -LiteralPath $cyInstallerOutput -File | Copy-Item -Destination $releaseRoot -Force
 
 $releaseFiles = Get-ChildItem -LiteralPath $releaseRoot -File |
-    Where-Object { $_.Extension -in '.exe', '.zip' } |
+    Where-Object { $_.Extension -in '.exe', '.zip', '.json', '.sig' } |
     Sort-Object Name
 $checksumPath = Join-Path $releaseRoot 'SHA256SUMS-win-x64.txt'
-foreach ($package in $releaseFiles)
-{
-    Invoke-NativeCommand 'python' @((Join-Path $repositoryRoot 'scripts/audit-release-privacy.py'), '--package', $package.FullName, '--report', ($package.FullName + '.privacy.json'))
-}
+$checkRoot=Join-Path $repositoryRoot "artifacts/release-checks/$Version"
+New-Item -ItemType Directory -Force -Path $checkRoot | Out-Null
+Invoke-NativeCommand 'python' @((Join-Path $repositoryRoot 'scripts/audit-cyinstaller-release.py'), $cyInstallerOutput, '--report', (Join-Path $checkRoot 'CyInstaller-audit-win-x64.json'))
+Invoke-NativeCommand 'python' @((Join-Path $repositoryRoot 'scripts/audit-release-privacy.py'), '--package', $portableArchive, '--report', (Join-Path $checkRoot 'portable-win-x64.privacy.json'))
 $checksumLines = foreach ($file in $releaseFiles)
 {
     $hash = Get-Sha256Hex -Path $file.FullName

@@ -12,12 +12,19 @@ public sealed class FileSystemBackupService : IBackupService
     };
 
     private readonly BackupStoreOptions _options;
+    private readonly TimeProvider _timeProvider;
     private readonly SemaphoreSlim _gate = new(1, 1);
 
-    public FileSystemBackupService(BackupStoreOptions options)
+    public FileSystemBackupService(BackupStoreOptions options) : this(options, TimeProvider.System)
+    {
+    }
+
+    public FileSystemBackupService(BackupStoreOptions options, TimeProvider timeProvider)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(options.StorePath);
+        ArgumentNullException.ThrowIfNull(timeProvider);
         _options = options with { StorePath = Path.GetFullPath(options.StorePath) };
+        _timeProvider = timeProvider;
     }
 
     public async Task<BackupSnapshot> CreateSnapshotAsync(
@@ -45,7 +52,14 @@ public sealed class FileSystemBackupService : IBackupService
             Directory.CreateDirectory(ManifestsPath);
 
             Guid snapshotId = Guid.NewGuid();
-            DateTimeOffset createdAt = DateTimeOffset.UtcNow;
+            DateTimeOffset createdAt = _timeProvider.GetUtcNow();
+            // A coarse or corrected VM clock must not make retention discard the newest backup.
+            IReadOnlyList<BackupManifest> previous = await ReadProjectManifestsAsync(projectId, cancellationToken);
+            if (previous.Count > 0)
+            {
+                DateTimeOffset latest = previous.Max(manifest => manifest.Snapshot.CreatedAt);
+                if (createdAt <= latest) createdAt = latest.AddTicks(1);
+            }
             List<BackupFileEntry> entries = [];
             long logicalSize = 0;
             long storedSize = 0;

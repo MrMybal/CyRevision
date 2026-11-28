@@ -7,6 +7,8 @@ parent: plugin-api
 kind: api
 order: 150
 revision: 1
+previous: plugin-contracts-api
+next:
 ---
 
 ## Operations {#operations}

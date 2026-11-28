@@ -219,9 +219,30 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int) {
         if(length==0 || length==32768) throw std::runtime_error("Could not locate CyRevision.");
         if(backend.empty()) backend=(std::filesystem::path(std::wstring(executable,length)).parent_path()/L"CyRevision.Desktop.exe").wstring();
         if(!std::filesystem::is_regular_file(backend)) throw std::runtime_error("CyRevision.Desktop.exe is missing beside the native interface.");
+        backend=std::filesystem::absolute(backend).lexically_normal().wstring();
         std::filesystem::path configuration;
         if(!profile.empty()) configuration=std::filesystem::path(profile)/L"config";
+        else if (std::filesystem::is_regular_file(std::filesystem::path(backend).parent_path()/L"_cyinstall"/L"portable.json")) {
+            const auto applicationRoot=std::filesystem::weakly_canonical(std::filesystem::path(backend).parent_path());
+            std::ifstream markerFile{applicationRoot/L"_cyinstall"/L"portable.json"};
+            std::ifstream receiptFile{applicationRoot/L"_cyinstall"/L"app-install.json"};
+            const auto marker=Json::parse(markerFile),receipt=Json::parse(receiptFile);
+            if(marker.value("portable_format",0)!=1 || marker.value("app_id","")!="mrmybal.cyrevision" ||
+               receipt.value("app_id","")!="mrmybal.cyrevision" || !receipt.value("portable",false) || receipt.value("install_dir","")!=".")
+                throw std::runtime_error("Restore this portable copy from its complete CyRevision archive.");
+            const auto relative=std::filesystem::u8path(receipt.at("paths").at("config").get<std::string>());
+            if(relative.empty() || relative.is_absolute())throw std::runtime_error("Invalid portable configuration path.");
+            for(const auto& part:relative)if(part==L".." || part==L".")throw std::runtime_error("Invalid portable configuration path.");
+            configuration=std::filesystem::weakly_canonical(applicationRoot/relative);
+            auto parent=configuration;bool inside=false;
+            while(parent.has_parent_path() && parent!=parent.parent_path()) {parent=parent.parent_path();if(parent==applicationRoot){inside=true;break;}}
+            if(!inside)throw std::runtime_error("Portable configuration escapes this application copy.");
+        }
         else {
+            if(std::ifstream partialFile{std::filesystem::path(backend).parent_path()/L"_cyinstall"/L"app-install.json"};partialFile) {
+                const auto partial=Json::parse(partialFile);
+                if(partial.value("portable",false))throw std::runtime_error("Restore the missing portable marker from this copy's complete archive.");
+            }
             PWSTR root=nullptr;
             if(FAILED(SHGetKnownFolderPath(FOLDERID_RoamingAppData,0,nullptr,&root))) throw std::runtime_error("Could not locate application preferences.");
             configuration=std::filesystem::path(root)/L"CyRevision";CoTaskMemFree(root);
@@ -275,7 +296,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int) {
             if(strictWorkspaceCapture && GetTickCount64()-started>30000)throw std::runtime_error("The selected workspace did not finish loading before capture.");
             if(!captureWorkspace.empty() && workspace.settled()){workspace.showWorkspace(captureWorkspace);captureWorkspace.clear();captureFrames=0;}
             if(verifyTray && GetTickCount64()-started>30000)throw std::runtime_error("Tray verification timed out.");
-            if(wantClose){tray->handleMessage(WM_CLOSE,0,0);wantClose=false;}
+            if(wantClose){if(workspace.updaterWindowRunning()){tray->restore();workspace.requestClose=true;}else tray->handleMessage(WM_CLOSE,0,0);wantClose=false;}
             if(workspace.requestHide){workspace.requestHide=false;tray->handleMessage(WM_COMMAND,NativeTray::HideCommand,0);}
             switch(tray->takeAction()){
             case NativeTray::Action::Open:tray->restore();break;

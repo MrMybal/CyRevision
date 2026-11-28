@@ -6,6 +6,8 @@ section: Help and recovery
 parent: troubleshooting
 order: 46
 revision: 2
+previous: troubleshooting
+next:
 ---
 
 ## Inspect rather than guess {#inspect-rather-than-guess}

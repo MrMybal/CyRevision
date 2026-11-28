@@ -1,57 +1,22 @@
+using System.Text.Json;
 using CyRevision.Core.Updates;
-using CyRevision.Desktop.SystemIntegration;
 
 namespace CyRevision.Core.Tests;
-
 public sealed class ApplicationUpdateLauncherTests
 {
     [Fact]
-    public void CreatePlan_WindowsPassesPathsAsSeparateArguments()
+    public void WindowPlanUsesInstalledEngineAndSeparateArgumentsAndKeepsCallerOpen()
     {
-        string packagePath = Path.Combine(Path.GetTempPath(), "Update Cache", "CyRevision Setup.exe");
-        string scriptPath = Path.Combine(Path.GetTempPath(), "CyRevision update.ps1");
-
-        ApplicationUpdateLaunchPlan plan = ApplicationUpdateLauncher.CreatePlan(
-            packagePath,
-            4242,
-            UpdatePlatform.Windows,
-            scriptPath);
-
-        Assert.Equal(scriptPath, plan.ScriptPath);
-        Assert.Contains(packagePath, plan.Arguments);
-        Assert.Contains("4242", plan.Arguments);
-        Assert.Contains("Wait-Process", plan.ScriptContents, StringComparison.Ordinal);
-        Assert.Contains("Start-Process -FilePath $PackagePath", plan.ScriptContents, StringComparison.Ordinal);
-        Assert.DoesNotContain(packagePath, plan.ScriptContents, StringComparison.Ordinal);
-    }
-
-    [Theory]
-    [InlineData(UpdatePlatform.Linux, "xdg-open")]
-    [InlineData(UpdatePlatform.MacOs, "open")]
-    public void CreatePlan_UnixWaitsThenOpensPackage(UpdatePlatform platform, string openCommand)
-    {
-        string packagePath = Path.Combine(Path.GetTempPath(), "CyRevision update package");
-        string scriptPath = Path.Combine(Path.GetTempPath(), "cyrevision-update.sh");
-
-        ApplicationUpdateLaunchPlan plan = ApplicationUpdateLauncher.CreatePlan(
-            packagePath,
-            99,
-            platform,
-            scriptPath);
-
-        Assert.Equal("/bin/sh", plan.ExecutablePath);
-        Assert.Equal(new[] { scriptPath, "99", packagePath }, plan.Arguments);
-        Assert.Contains("kill -0", plan.ScriptContents, StringComparison.Ordinal);
-        Assert.Contains($"{openCommand} \"$package_path\"", plan.ScriptContents, StringComparison.Ordinal);
-        Assert.DoesNotContain(packagePath, plan.ScriptContents, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void CreatePlan_RejectsUnsupportedPlatforms()
-    {
-        Assert.Throws<PlatformNotSupportedException>(() => ApplicationUpdateLauncher.CreatePlan(
-            Path.Combine(Path.GetTempPath(), "CyRevision.package"),
-            10,
-            UpdatePlatform.Unsupported));
+        string root = Path.Combine(Path.GetTempPath(), "CyRevision space path", Guid.NewGuid().ToString("N"));
+        try {
+            string engine = Path.Combine(root, "_cyinstall"); Directory.CreateDirectory(engine);
+            foreach (var name in OperatingSystem.IsWindows() ? new[] { "cyinstall.exe", "cyinstall-ui.exe" } : new[] { "cyinstall", "cyinstall-ui" }) File.WriteAllText(Path.Combine(engine, name), "fixture");
+            File.WriteAllText(Path.Combine(engine, "app-install.json"), JsonSerializer.Serialize(new { app_id = ApplicationUpdateService.AppId }));
+            using var service = new ApplicationUpdateService(root, ReleaseVersion.Parse("0.1.37"));
+            var plan = service.CreateWindowPlan(4242);
+            Assert.Equal(Path.Combine(engine, OperatingSystem.IsWindows() ? "cyinstall-ui.exe" : "cyinstall-ui"), plan.ExecutablePath);
+            Assert.Equal(new[] { "update", "ui", "--wait-pid", "4242", "--relaunch" }, plan.Arguments);
+            Assert.False(plan.ExitForRecovery); Assert.Throws<ArgumentOutOfRangeException>(() => service.CreateWindowPlan(0));
+        } finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
     }
 }

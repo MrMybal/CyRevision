@@ -6,6 +6,8 @@ section: Workflows / Git
 parent: git-workflow
 order: 6
 revision: 2
+previous: project-modes
+next: git-workflow
 ---
 
 ## Location and prerequisites {#location-and-prerequisites}

@@ -15,7 +15,7 @@ public sealed class OfflineDocumentationTests
         var service = new OfflineDocumentationService(Bundled);
         Assert.True(service.IsAvailable);
         Assert.Equal(87, service.PageCount);
-        Assert.Equal(new[] { "image", "gallery" }, service.Modules);
+        Assert.Equal(new[] { "image", "gallery", "graph" }, service.Modules);
         Assert.EndsWith("Documentation.html", service.IndexFile);
         Assert.Equal(service.Load("en").Select(page => page.Id), service.Load("fr").Select(page => page.Id));
         Assert.All(service.Load("en"), page => Assert.Equal("en", page.Language));
@@ -25,7 +25,8 @@ public sealed class OfflineDocumentationTests
         Assert.Equal(174, manifest.RootElement.GetProperty("pages").GetArrayLength());
         Assert.True(File.Exists(DataFile("media-image.js")));
         Assert.True(File.Exists(DataFile("media-gallery.js")));
-        foreach (string module in new[] { "mesh", "video", "graph", "gif" })
+        Assert.True(File.Exists(DataFile("media-graph.js")));
+        foreach (string module in new[] { "mesh", "video", "gif" })
             Assert.False(File.Exists(DataFile("media-" + module + ".js")));
         Assert.True(File.Exists(DataFile("CyDoc-LICENSE.txt")));
         Assert.True(File.Exists(Path.Combine(Bundled, "DocAI.md")));

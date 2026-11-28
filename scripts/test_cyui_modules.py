@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -14,6 +15,9 @@ def run(build=None):
     assert actual == set(expected), 'CyUI snapshot files do not match the lock'
     for relative, digest in expected.items():
         assert hashlib.sha256((vendor / relative).read_bytes()).hexdigest() == digest, relative
+    header = (vendor / 'include/cyui/CyUI.h').read_text(encoding='utf-8')
+    assert re.search(r'^#define CYUI_VERSION "1\.3\.0"$', header, re.M), 'Unexpected CyUI version'
+    assert re.search(r'^#define CYUI_VERSION_NUM 10300$', header, re.M), 'Unexpected CyUI numeric version'
     application = ROOT / 'native/CyRevision.Native'
     for path in list(application.glob('*.cpp')) + list(application.glob('*.h')):
         text = path.read_text(encoding='utf-8-sig')
@@ -27,8 +31,9 @@ def run(build=None):
                 key, value = line.split('=', 1)
                 cache[key.split(':', 1)[0]] = value
         assert cache['CYUI_IMGUI_TARGET'] == 'cyrevision_imgui'
+        assert Path(cache['CYUI_ROOT']).resolve() == vendor.resolve(), 'Build uses a different CyUI checkout'
         assert set(cache['CYUI_MODULES'].split(';')) == {'Code', 'Diff', 'CodeEditor', 'Inspector', 'DocumentViews', 'Images'}
-        for key in ('CYUI_BUILD_AUDIO', 'CYUI_BUILD_DEMO', 'CYUI_BUILD_WEB_CEF'):
+        for key in ('CYUI_BUILD_AUDIO', 'CYUI_BUILD_DEMO', 'CYUI_BUILD_MARKDOWN_DEMO', 'CYUI_BUILD_PORTABLE_DEMO', 'CYUI_BUILD_TESTS', 'CYUI_BUILD_WEB_CEF'):
             assert cache[key] == 'OFF', key
         assert cache['CYUI_BUILD_GALLERY'] == 'ON', 'The existing live theme editor was removed'
         projects = {path.stem for path in build.rglob('*.vcxproj')}

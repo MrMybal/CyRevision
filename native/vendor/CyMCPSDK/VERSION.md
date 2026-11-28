@@ -1,10 +1,44 @@
-## 0.7.1 — host integration
-
-Optional checked host schema validators preserve full application contracts. Native HTTP can derive opaque principals with a host Bearer authenticator and an explicit request bound. MCP can project legacy result text while keeping structuredContent unchanged. Default policies and schema validation remain fail-closed.
-
 # CyMCPSDK version notes
 
 [Français](VERSION.fr.md) · [Manual](Documentation/Documentation.html#/en/overview)
+
+## 0.7.5 — Linux windowed Chat Lab
+
+- Add optional local MCP identity advertisements and bounded modern/legacy probes,
+  including protected profiles, JSON/SSE replies and Windows listener enumeration.
+- Chat Lab and the headless HTTP example publish their name and version for local hubs.
+
+- Build the windowed Linux Chat Lab with SDL3 3.4+, reusing the Windows example's
+  application logic, provider settings, Local MCP controls and diagnostic journal.
+- Add a Linux build/test/package script. SDL3 stays outside the SDK and reusable ChatUI module.
+
+## 0.7.4 — Shared libcurl HTTP transport
+
+- Use libcurl for HTTP(S) clients on Windows, Linux and macOS.
+- Export the libcurl dependency for installed SDK consumers. Hosts provide its development
+  files and a TLS backend through `CURL::libcurl`.
+- Accept `CURL_ROOT` or `CMAKE_PREFIX_PATH` for custom installations and `-CurlRoot` in the
+  Windows example build script.
+- Preserve client identification, binary request bodies and long request deadlines across
+  the shared transport. Include the curl license in SDK installations.
+
+## 0.7.3 — ChatUI
+
+- Build the optional `CyMCP::ChatUI` module with CyUI `14e1c6f` or later to get the transcript text
+  selection and scrollbar wrapping fixes. Rebuild the SDK and the host with the same CyUI revision.
+- Chat Lab exposes its local server controls in a dedicated **Local MCP** settings tab.
+
+## 0.7.2 — Local MCP access profiles
+
+- Choose among Free, Local controlled, Token only and Protected independently of provider permissions.
+- Chat Lab selects Free when no `app_commands` configuration is provided. Older `app_commands`
+  sections retain their settings. Set `access_profile` to `free` to opt in when updating an existing app.
+- Hosts can expose MCP and SDK commands on `127.0.0.1` without a token. Choose a fixed `mcp_port`
+  in Chat Lab to reuse the address. See the [Chat Lab setup](Documentation/Documentation.html#/en/chat-lab).
+
+## 0.7.1 — Host integration
+
+Optional checked host schema validators preserve full application contracts. Native HTTP can derive opaque principals with a host Bearer authenticator and an explicit request bound. MCP can project legacy result text while keeping structuredContent unchanged. Default policies and schema validation remain fail-closed.
 
 ## 0.7.0 — In development
 
@@ -95,7 +129,7 @@ Optional checked host schema validators preserve full application contracts. Nat
 
 - The core test declaration now builds with GCC 15.2. The macOS conversation store recognizes
   the system aliases for temporary directories. Validation on a macOS runner is still pending.
-  The graphical example uses Win32/DX11.
+  The graphical example uses Win32/DX11 on Windows and SDL3 on Linux.
 - Provider availability depends on the installed CLI/API version, account and selected model.
   The included provider profiles do not guarantee authentication with every service.
 

@@ -25,7 +25,7 @@ public sealed partial class MainWindowViewModel
     internal void ConfigureAutomationAdapter(CyRevision.Desktop.Native.NativeModelAdapter adapter,Action<string>? navigate=null){_aiSdkUiAdapter=adapter;_aiSdkClassicNavigate=navigate;}
     private System.ComponentModel.PropertyChangedEventHandler? _aiSdkUiChanges;
     private bool _aiSdkBusy, _aiSdkAllowWrite, _aiSdkAllowStage, _aiSdkAllowCommit, _aiSdkAllowNetwork, _aiSdkCompact = true, _aiSdkDiskSpool, _aiSdkMetrics, _aiSdkNotifications, _aiSdkRestore, _aiSdkRemoteEnabled;
-    private string _aiSdkProvider = "ollama", _aiSdkModel = "", _aiSdkEndpoint = "", _aiSdkExecutable = "", _aiSdkKeyEnv = "", _aiSdkPrompt = "", _aiSdkStatus = "CyMCPSDK 0.7.1 · Not connected", _aiSdkCatalogue = "", _aiSdkPending = "", _aiSdkInstanceFile = "", _aiSdkAttachment = "", _aiSdkHistoryId = "main", _aiSdkContextBytes = "0", _aiSdkResultTtl = "300000", _aiSdkCacheTtl = "30000";
+    private string _aiSdkProvider = "ollama", _aiSdkModel = "", _aiSdkEndpoint = "", _aiSdkExecutable = "", _aiSdkKeyEnv = "", _aiSdkPrompt = "", _aiSdkStatus = "CyMCPSDK 0.7.5 · Not connected", _aiSdkCatalogue = "", _aiSdkPending = "", _aiSdkInstanceFile = "", _aiSdkAttachment = "", _aiSdkHistoryId = "main", _aiSdkContextBytes = "0", _aiSdkResultTtl = "300000", _aiSdkCacheTtl = "30000";
     private bool _aiSdkConnected, _aiSdkAccessLoadFailed;
     private LocalMcpAccessProfile _aiSdkLocalAccessProfile;
     private string _aiSdkMcpUrl = "";

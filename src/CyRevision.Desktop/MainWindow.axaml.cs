@@ -137,9 +137,9 @@ internal sealed class WorkspaceTabVisibilityItem : INotifyPropertyChanged
     public event EventHandler? VisibilityChanged;
 }
 
-internal sealed class ApplicationUpdateInstallRequestedEventArgs(string packagePath) : EventArgs
+internal sealed class ApplicationUpdateInstallRequestedEventArgs(CyRevision.Core.Updates.CyInstallerLaunchPlan plan) : EventArgs
 {
-    public string PackagePath { get; } = packagePath;
+    public CyRevision.Core.Updates.CyInstallerLaunchPlan Plan { get; } = plan;
 }
 
 internal enum ApplicationUpdatePromptChoice
@@ -290,6 +290,8 @@ public partial class MainWindow : Window
         }
 
         await _viewModel.InitializeAsync();
+        if (_viewModel.StartupRecoveryPlan is {} recovery)
+            UpdateInstallRequested?.Invoke(this, new ApplicationUpdateInstallRequestedEventArgs(recovery));
     }
 
     internal void ConfigureDesktopBehavior(
@@ -4150,106 +4152,16 @@ public partial class MainWindow : Window
         await _viewModel.CheckForUpdatesAsync();
 
     private async void OnInstallUpdateClick(object? sender, RoutedEventArgs e) =>
-        await DownloadAndRequestUpdateInstallationAsync();
+        await OpenCyInstallerWindowAsync();
 
-    private async Task DownloadAndRequestUpdateInstallationAsync()
+    private async Task OpenCyInstallerWindowAsync()
     {
-        string? packagePath = await DownloadUpdateWithProgressDialogAsync();
-        if (packagePath is null)
-        {
-            await ShowMessageAsync(
-                Translate("Update installation failed"),
-                _viewModel.UpdateStatus);
-            return;
-        }
-
-        if (UpdateInstallRequested is null)
-        {
-            await ShowMessageAsync(
-                Translate("Update installation failed"),
-                Translate("The application update coordinator is unavailable."));
-            return;
-        }
-
-        UpdateInstallRequested.Invoke(this, new ApplicationUpdateInstallRequestedEventArgs(packagePath));
-    }
-
-    private async Task<string?> DownloadUpdateWithProgressDialogAsync()
-    {
-        TextBlock status = new()
-        {
-            TextWrapping = Avalonia.Media.TextWrapping.Wrap,
-            Foreground = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#DFE1E5"))
-        };
-        ProgressBar progress = new()
-        {
-            Minimum = 0,
-            Maximum = 100,
-            Height = 8
-        };
-        Window dialog = new()
-        {
-            Title = Translate("Downloading CyRevision update"),
-            Width = 520,
-            SizeToContent = SizeToContent.Height,
-            CanResize = false,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            Background = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#1E1F22")),
-            Content = new StackPanel
-            {
-                Margin = new Avalonia.Thickness(24),
-                Spacing = 14,
-                Children =
-                {
-                    new TextBlock
-                    {
-                        Text = Translate("Downloading and verifying the signed release package…"),
-                        FontSize = 18,
-                        FontWeight = Avalonia.Media.FontWeight.SemiBold,
-                        Foreground = Avalonia.Media.Brushes.White
-                    },
-                    status,
-                    progress,
-                    new TextBlock
-                    {
-                        Text = Translate("CyRevision will close automatically when the verified package is ready."),
-                        TextWrapping = Avalonia.Media.TextWrapping.Wrap,
-                        Foreground = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#AEB4C0"))
-                    }
-                }
-            }
-        };
-        bool allowClose = false;
-        dialog.Closing += (_, e) => e.Cancel = !allowClose;
-
-        void RefreshProgress()
-        {
-            status.Text = _viewModel.UpdateStatus;
-            progress.Value = _viewModel.UpdateProgress;
-        }
-
-        void OnProgressChanged(object? sender, PropertyChangedEventArgs e)
-        {
-            if (e.PropertyName is nameof(MainWindowViewModel.UpdateStatus) or nameof(MainWindowViewModel.UpdateProgress))
-            {
-                Dispatcher.UIThread.Post(RefreshProgress);
-            }
-        }
-
-        _viewModel.PropertyChanged += OnProgressChanged;
-        RefreshProgress();
-        Task dialogTask = dialog.ShowDialog(this);
         try
         {
-            return await _viewModel.DownloadAvailableUpdateAsync();
+            if (UpdateInstallRequested is null) throw new InvalidOperationException("The application update coordinator is unavailable.");
+            UpdateInstallRequested.Invoke(this, new ApplicationUpdateInstallRequestedEventArgs(_viewModel.CreateUpdateWindowPlan()));
         }
-        finally
-        {
-            _viewModel.PropertyChanged -= OnProgressChanged;
-            allowClose = true;
-            dialog.Close();
-            await dialogTask;
-        }
+        catch (Exception error) { await ShowUpdateLaunchErrorAsync(error.Message); }
     }
 
     private void OnOpenUpdateReleaseClick(object? sender, RoutedEventArgs e) => OpenUpdateReleasePage();
@@ -4303,7 +4215,7 @@ public partial class MainWindow : Window
             };
             Button install = new()
             {
-                Content = Translate("Download and install"),
+                Content = Translate("Open CyInstaller"),
                 Padding = new Avalonia.Thickness(18, 8),
                 IsEnabled = _viewModel.CanInstallUpdate,
                 Background = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#3574F0")),
@@ -4389,7 +4301,7 @@ public partial class MainWindow : Window
                     OpenUpdateReleasePage();
                     break;
                 case ApplicationUpdatePromptChoice.Install:
-                    await DownloadAndRequestUpdateInstallationAsync();
+                    await OpenCyInstallerWindowAsync();
                     break;
             }
         }

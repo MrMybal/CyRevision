@@ -146,14 +146,8 @@ public static class NativeOverviewActions
                         if(native.HasExited || !string.Equals(Path.GetFileName(native.MainModule?.FileName),"CyRevision.Native.exe",StringComparison.OrdinalIgnoreCase))
                             throw new InvalidOperationException("The native application changed. Retry the update from its current window.");
                     }
-                    string package=await model.DownloadAvailableUpdateAsync(operation.Token)
-                        ?? throw new InvalidOperationException(model.UpdateStatus);
-                    (UpdatePlatform platform,_)=ApplicationUpdateService.DetectCurrentPlatform();
-                    ApplicationUpdateLaunchPlan plan=ApplicationUpdateLauncher.CreatePlan(package,parent,platform);
-                    await File.WriteAllTextAsync(plan.ScriptPath,plan.ScriptContents,new UTF8Encoding(false),operation.Token);
-                    // The frontend, not this engine, starts the helper outside
-                    // its kill-on-close job, then closes both application processes.
-                    return new{message=model.UpdateStatus,installPlan=new{plan.ExecutablePath,plan.Arguments,plan.ScriptPath,parentProcessId=parent,packagePath=package}};
+                    return new { message = "CyInstaller opens separately; CyRevision remains available until an update is accepted.",
+                        cyInstallerWindowPlan = model.CreateUpdateWindowPlan(parent) };
                 }
                 case "overview.initialize":
                 {

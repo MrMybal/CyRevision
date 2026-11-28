@@ -291,9 +291,9 @@ void Workspace::gitInitializationWizard() {
             cyui::textDim("%s",value("UpdateStatus").c_str());
             ImGui::BeginChild("##nativeUpdateNotes",ImVec2(0,cyui::dp(265)),ImGuiChildFlags_Borders);
             documentPanel("UpdateReleaseNotes","##nativeUpdateNotesText");ImGui::EndChild();
-            cyui::callout(cyui::Tone::info,cyui::tr("The package is downloaded and verified before installation. CyRevision and its engine close before the external installer starts. Save active work first.").c_str());
+            cyui::callout(cyui::Tone::info,cyui::tr("CyInstaller verifies and installs the update. CyRevision stays open until you accept; save your work before confirming its normal close request.").c_str());
             {cyui::ScopedDisabled disabled(busy() || !flag("CanInstallUpdate"));
-            if(cyui::primaryButton(cyui::trLabel("Download, close and install").c_str())) {
+            if(cyui::primaryButton(cyui::trLabel("Open CyInstaller").c_str())) {
                 send({{"command","overview.installUpdate"},{"confirmed",true}});
                 updateOpen=false;ImGui::CloseCurrentPopup();
             }}

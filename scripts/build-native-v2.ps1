@@ -2,7 +2,8 @@ param(
     [string]$CyUiPath = '',
     [switch]$SkipManagedBuild,
     [string]$OutputDirectory = 'artifacts/native-v2',
-    [string]$BuildDirectory = 'artifacts/native-v2-modular-build'
+    [string]$BuildDirectory = 'artifacts/native-v2-modular-build',
+    [string]$Version = ''
 )
 $ErrorActionPreference = 'Stop'
 $repositoryRoot = Split-Path -Parent $PSScriptRoot
@@ -42,7 +43,8 @@ $output = if ([IO.Path]::IsPathRooted($OutputDirectory)) {
 } else {
     [IO.Path]::GetFullPath((Join-Path $repositoryRoot $OutputDirectory))
 }
-& $cmake -S (Join-Path $repositoryRoot 'native/CyRevision.Native') -B $nativeBuild -A x64 "-DCYUI_ROOT=$CyUiPath" "-DJSON_HEADER=$jsonHeader"
+$nativeVersion=if($Version){"-DCYREVISION_BUILD_VERSION=$Version"}else{'-DCYREVISION_BUILD_VERSION='}
+& $cmake -S (Join-Path $repositoryRoot 'native/CyRevision.Native') -B $nativeBuild -A x64 "-DCYUI_ROOT=$CyUiPath" "-DJSON_HEADER=$jsonHeader" $nativeVersion
 if ($LASTEXITCODE -ne 0) { throw 'Native configuration failed.' }
 & $cmake --build $nativeBuild --config Release --parallel 4
 if ($LASTEXITCODE -ne 0) { throw 'Native compilation failed.' }

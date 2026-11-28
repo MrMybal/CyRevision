@@ -189,6 +189,11 @@ public sealed partial class NativeModelAdapter(MainWindowViewModel model,string?
         if (command == "docs.open") return new { url = model.GetNativeDocumentationLink(Text(request, "topicId"), Text(request, "anchor"), Text(request, "mediaId")) };
         // Application-level, read-only check: also works before initialization,
         // without a project and while an unrelated repository operation runs.
+        if (command == "updates.windowStarted")
+        {
+            model.TrackUpdateWindow(request.GetProperty("processId").GetInt32());
+            return new { tracked = true };
+        }
         if (command == "updates.check")
         {
             await model.CheckForUpdatesAsync();

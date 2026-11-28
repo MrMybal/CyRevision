@@ -149,7 +149,7 @@ public sealed class RevisionAutomationEngine
     {
         int offset=Number(args,"offset",0),limit=Number(args,"limit",100);
         switch(name){
-            case "project.info":return new{root=Root,name=Path.GetFileName(Root),sdkVersion="0.7.1",sdkRevision="34d4bcae126bc83d1a2925b5047dac36e3d09d92",accessProfile=Permissions.AccessProfile.Id(),operations=_operations.Count};
+            case "project.info":return new{root=Root,name=Path.GetFileName(Root),sdkVersion="0.7.5",sdkRevision="35d2d4fd85982d3d0ba278594e85fa37f325b4f2",accessProfile=Permissions.AccessProfile.Id(),operations=_operations.Count};
             case "project.refresh":return new{refreshed=true};
             case "git.tools":return await _git.GetToolAvailabilityAsync(token);
             case "git.status":{var status=await _git.GetDetailedStatusAsync(Root,token);return new{status.CurrentBranch,status.AheadBy,status.BehindBy,changes=Paginate(status.Changes,args)};}

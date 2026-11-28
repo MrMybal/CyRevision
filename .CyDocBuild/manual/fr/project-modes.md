@@ -6,6 +6,8 @@ section: Bien démarrer
 parent: getting-started
 order: 2
 sourceRevision: 2
+previous: navigation
+next: git-repository
 ---
 
 ## Emplacement {#location}

@@ -1,6 +1,6 @@
 {
   "name": "CyRevision",
-  "version": "0.1.34",
+  "version": "0.1.38",
   "logo": "assets/cyrevision-logo.png",
   "defaultLocale": "en",
   "locales": [
@@ -19,7 +19,8 @@
   "out": "../Documentation",
   "modules": [
     "image",
-    "gallery"
+    "gallery",
+    "graph"
   ],
   "aliases": {
     "overview": "getting-started",

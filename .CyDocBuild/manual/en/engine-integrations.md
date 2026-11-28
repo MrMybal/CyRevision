@@ -6,6 +6,8 @@ section: Extensions
 parent: plugins
 order: 38
 revision: 2
+previous: unreal-plugin
+next:
 ---
 
 ## Enable the matching provider {#enable-the-matching-provider}

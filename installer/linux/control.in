@@ -6,7 +6,7 @@ Architecture: @ARCHITECTURE@
 Installed-Size: @INSTALLED_SIZE@
 Maintainer: CyRevision contributors <noreply@cyrevision.local>
 Homepage: https://github.com/MrMybal/CyRevision
-Depends: libx11-6, libice6, libsm6, libfontconfig1
+Depends: libx11-6, libice6, libsm6, libfontconfig1, libicu74 | libicu76 | libicu72, ca-certificates, @NATIVE_DEPENDS@
 Description: CyRevision Alpha - revision control for large creative projects
  CyRevision combines local Git and Git LFS workflows with optional peer-to-peer
  synchronization, versioned backups, asset inspection, and Unreal integration.

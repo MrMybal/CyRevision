@@ -27,13 +27,15 @@ build_agent_project="$repository_root/src/CyRevision.Build.Agent/CyRevision.Buil
 release_root="$repository_root/artifacts/release/$version"
 publish_directory="$release_root/$rid"
 package_root="$release_root/package-$rid"
+dependency_root="$release_root/dependencies-$rid"
 portable_archive="$release_root/CyRevision-$version-$rid-portable.tar.gz"
 deb_package="$release_root/CyRevision-$version-$rid.deb"
 checksum_file="$release_root/SHA256SUMS-$rid.txt"
 
 python3 "$repository_root/scripts/check-repository-privacy.py" --ref HEAD
 
-rm -rf -- "$publish_directory" "$package_root"
+if [[ "${CYREVISION_PACKAGE_ONLY:-0}" != "1" ]]; then
+rm -rf -- "$publish_directory"
 mkdir -p "$publish_directory"
 
 bash "$repository_root/scripts/prepare-syncthing-runtime.sh" "$rid"
@@ -72,53 +74,37 @@ dotnet publish "$build_agent_project" \
   "/p:Version=$version" \
   /p:DebugType=None \
   /p:DebugSymbols=false
+fi
+
+python3 - "$publish_directory" "$version" <<'PY'
+from pathlib import Path
+import json, sys
+root, version = Path(sys.argv[1]), sys.argv[2]
+metadata = json.loads((root / 'CyRevision.Desktop.deps.json').read_text())
+if f'CyRevision.Desktop/{version}' not in metadata['libraries']:
+    raise SystemExit('The compiled application version does not match the package version.')
+for name in ('CyRevision.Desktop', 'Cli/CyRevision.Cli', 'Agent/CyRevision.Discord.Agent',
+             'BuildAgent/CyRevision.Build.Agent', 'libCyRevision.CyMcpNative.so'):
+    if not (root / name).is_file():
+        raise SystemExit(f'Incomplete Linux payload: {name}')
+PY
+rm -rf -- "$package_root" "$dependency_root"
 
 cp "$repository_root/LICENSE" "$publish_directory/"
 cp "$repository_root/README.md" "$publish_directory/"
+install -m 0644 "$repository_root/src/CyRevision.Desktop/Assets/Branding/cyrevision-icon-512.png" "$publish_directory/cyrevision.png"
 chmod +x "$publish_directory/CyRevision.Desktop"
+chmod +x "$publish_directory/Cli/CyRevision.Cli"
 chmod +x "$publish_directory/Agent/CyRevision.Discord.Agent"
 chmod +x "$publish_directory/BuildAgent/CyRevision.Build.Agent"
 find "$publish_directory" -type f -name '*.pdb' -delete
 python3 "$repository_root/scripts/audit-release-privacy.py" --tree "$publish_directory"
-tar -C "$publish_directory" -czf "$portable_archive" .
-
-install -d \
-  "$package_root/DEBIAN" \
-  "$package_root/usr/bin" \
-  "$package_root/usr/lib/cyrevision" \
-  "$package_root/usr/share/applications" \
-  "$package_root/usr/share/doc/cyrevision" \
-  "$package_root/usr/share/icons/hicolor/512x512/apps"
-install -d "$package_root/usr/lib/systemd/user"
-cp -a "$publish_directory/." "$package_root/usr/lib/cyrevision/"
-ln -s ../lib/cyrevision/CyRevision.Desktop "$package_root/usr/bin/cyrevision"
-ln -s ../lib/cyrevision/Agent/CyRevision.Discord.Agent "$package_root/usr/bin/cyrevision-discord-agent"
-ln -s ../lib/cyrevision/BuildAgent/CyRevision.Build.Agent "$package_root/usr/bin/cyrevision-build-agent"
-install -m 0644 "$repository_root/installer/linux/cyrevision-discord-agent.service" \
-  "$package_root/usr/lib/systemd/user/cyrevision-discord-agent.service"
-install -m 0644 "$repository_root/installer/linux/cyrevision-build-agent.service" \
-  "$package_root/usr/lib/systemd/user/cyrevision-build-agent.service"
-install -m 0644 "$repository_root/installer/linux/cyrevision.desktop" \
-  "$package_root/usr/share/applications/cyrevision.desktop"
-install -m 0644 "$repository_root/src/CyRevision.Desktop/Assets/Branding/cyrevision-icon-512.png" \
-  "$package_root/usr/share/icons/hicolor/512x512/apps/cyrevision.png"
-install -m 0644 "$repository_root/LICENSE" "$package_root/usr/share/doc/cyrevision/copyright"
-
-installed_size="$(du -sk "$package_root/usr" | cut -f1)"
-sed \
-  -e "s/@VERSION@/$version/g" \
-  -e "s/@ARCHITECTURE@/$deb_architecture/g" \
-  -e "s/@INSTALLED_SIZE@/$installed_size/g" \
-  "$repository_root/installer/linux/control.in" > "$package_root/DEBIAN/control"
-
-dpkg-deb --build --root-owner-group "$package_root" "$deb_package"
-for package in "$portable_archive" "$deb_package"; do
-  python3 "$repository_root/scripts/audit-release-privacy.py" --package "$package" --report "$package.privacy.json"
-done
-(
-  cd "$release_root"
-  sha256sum "$(basename "$portable_archive")" "$(basename "$deb_package")" > "$(basename "$checksum_file")"
-)
-
-echo "CyRevision $version Linux release artifacts:"
-ls -lh "$deb_package" "$portable_archive" "$checksum_file"
+if [[ "${CYREVISION_COMPILE_ONLY:-0}" == "1" ]]; then
+  echo "Compiled payload: $publish_directory"
+  exit 0
+fi
+python3 "$repository_root/scripts/package-cyinstaller-linux.py" --version "$version" \
+  --app-dir "$publish_directory" --output "$release_root/cyinstaller-$rid" \
+  --engine-dir "${CYINSTALLER_ENGINE_DIRECTORY:-$repository_root/.tools/cyinstaller-0.1.0/cyinstall-linux-x64}" \
+  --engine-source "${CYINSTALLER_SOURCE_DIRECTORY:-$repository_root/../CyInstaller}"
+echo "Managed Linux packages: $release_root/cyinstaller-$rid"

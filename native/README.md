@@ -10,7 +10,7 @@ Build from the repository root with `./scripts/build-native-v2.ps1`. Use
 snapshot in `vendor/CyUI`. The pinned nlohmann/json header is downloaded into the
 ignored `.tools` directory and verified before compilation.
 
-CyUI 1.2 is pinned at `ff023e646c6a3038b3dfbfd53f6d2b4a2f5955e3` in
+CyUI 1.3.0 is pinned at `1e9ed1f5fb6981fb54644184766c44a3cb93691e` in
 `cyui.lock.json`. Source, diff, editing, property, document and image views use
 the selected shared modules. One host ImGui target is supplied to CyUI. Audio,
 CEF and the demo are disabled; Gallery supplies the existing live theme editor.
@@ -34,19 +34,18 @@ services. The tray menu restores the UI or explicitly quits through the normal
 confirmation flow. Desktop preferences control tray residence and hidden startup;
 Classic Avalonia remains available on all supported platforms.
 
-Release checks start automatically before plugin and project loading. A fixed
-status-bar slot shows checking, up-to-date, available and retry states without
-moving the workspace. A newer published stable release opens an offer with notes,
-an explicit install action and a Not now option. Declining it keeps the application
-running and does not repeat the offer when switching projects. Use Help > Check
-for updates to check again, or Help > View available update to reopen the offer.
-Checks also work without a project and during repository operations; network
-failures do not prevent startup. The release request times out after 20 seconds.
-Downloading and closing the application still require explicit confirmation.
+Application updates use one process adapter for the installed CyInstaller engine.
+Manual and automatic checks, native/Classic menus, startup confirmation and
+rollback all use this adapter. CyInstaller owns trust, release selection,
+downloads and file replacement. Opening its window keeps the application open;
+accepting an update sends the normal quit request, bypassing close-to-tray while
+the updater window is active. Development launches can use `--disable-update-check`.
+The Windows x64 manifest and trusted engine hashes are in `.cyinstaller/`.
+See `docs/cyinstaller-integration.md` for packaging and first-install migration.
 
 ## Shared assistant, CLI and MCP runtime
 
-CyMCPSDK 0.7.1 is pinned at `34d4bcae126bc83d1a2925b5047dac36e3d09d92`
+CyMCPSDK 0.7.5 is pinned at `35d2d4fd85982d3d0ba278594e85fa37f325b4f2`
 in `cymcp.lock.json`. The application builds Core, Platform, Http, MCP and AI
 from the vendored source snapshot, not an SDK download or precompiled bridge.
 To refresh that snapshot from a local SDK checkout, use
@@ -60,6 +59,12 @@ Free is the default local MCP profile; the running UI displays its
 `http://127.0.0.1:PORT/mcp` address. Free accepts that URL alone and uses the SDK's
 `LocalAccessProfile::free`, tokenless loopback HTTP and `Policy::allow_all()`
 registry. Argument validation and project/mode checks are unchanged.
+The same HTTP server publishes `/.well-known/cymcp` without credentials, including
+in token profiles. Its five fields are `protocol`, `path`, `name`, `version` (the
+SDK MCP server version) and `requiresToken`. A separate MCP JSON-RPC handler keeps
+SDK/CLI envelopes on `/v1` under their existing profile policy. CyMCPHub owns port
+scanning; the application does not scan ports.
+
 Local controlled, Token only and Protected remain selectable. Choices are
 persisted per project. A profile change blocks the old registry until SDK
 restart or Start local MCP applies it. The CLI also accepts `--instance URL`
@@ -69,3 +74,20 @@ require a private descriptor or `--token` when attaching by URL.
 Run `python scripts/test_cymcp_access_profiles.py` against the development
 output in `artifacts/cymcp-access` for real desktop read/write, authentication,
 CLI and local-fixture chat checks. No GitHub workflow is needed.
+
+CyMCPSDK 0.7.5 requires libcurl development files on Windows as well as POSIX.
+`scripts/build-cymcp.ps1 -CurlRoot PATH` (or `CURL_ROOT`) selects an installation;
+the application’s `.tools/curl/win-x64` installation is used when available.
+The bridge uses the static MSVC runtime (`/MT`), so libcurl must match it.
+To build a matching curl from source, run
+`scripts/build-cymcp.ps1 -CurlSource PATH_TO_CURL_SOURCE -BuildTests`.
+For this SDK checkout the tested source was
+`../CyMCPSDK/.tools/curl/curl-8.23.0`; no source files there are modified.
+The tested Windows build uses static libcurl with system Schannel. The curl
+license is included in runtime notices. Custom curl/TLS builds must also supply
+their selected dependencies’ notices.
+
+Build the integration probe with `scripts/build-cymcp.ps1 -BuildTests`, then run
+`scripts/test_cymcp_access_profiles.py --app PATH --cli PATH --probe PATH`. Add
+`--hub PATH_TO_CyMCPHubMcp.exe` to verify real unconfigured local port discovery
+in Free and Protected. The probe uses the same source-built SDK as the bridge.

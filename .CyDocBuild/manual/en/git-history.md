@@ -6,6 +6,8 @@ section: Workflows / Git
 parent: git-workflow
 order: 8
 revision: 2
+previous: branches
+next: git-graphs
 ---
 
 ## Commit history {#commit-history}

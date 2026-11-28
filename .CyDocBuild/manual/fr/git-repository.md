@@ -6,6 +6,8 @@ section: Parcours / Git
 parent: git-workflow
 order: 6
 sourceRevision: 2
+previous: project-modes
+next: git-workflow
 ---
 
 ## Emplacement et prérequis {#location-and-prerequisites}

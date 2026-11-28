@@ -6,6 +6,8 @@ section: Aide et récupération
 parent: troubleshooting
 order: 46
 sourceRevision: 2
+previous: troubleshooting
+next:
 ---
 
 ## Examiner plutôt que deviner {#inspect-rather-than-guess}

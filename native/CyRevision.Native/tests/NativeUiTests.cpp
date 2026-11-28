@@ -218,7 +218,7 @@ void dismissUpdate(Workspace& workspace){
     auto* modal=ImGui::GetTopMostPopupModal();
     require(modal && std::string(modal->Name).find("###applicationUpdate")!=std::string::npos,"The update offer did not appear.");
     // Last row contains the install action followed by Not now. Use actual layout.
-    auto x=modal->DC.CursorStartPos.x+cyui::buttonWidth(cyui::trLabel("Download, close and install").c_str())+ImGui::GetStyle().ItemSpacing.x+cyui::buttonWidth(cyui::trLabel("Not now").c_str())*.5f;
+    auto x=modal->DC.CursorStartPos.x+cyui::buttonWidth(cyui::trLabel("Open CyInstaller").c_str())+ImGui::GetStyle().ItemSpacing.x+cyui::buttonWidth(cyui::trLabel("Not now").c_str())*.5f;
     auto y=modal->DC.CursorMaxPos.y-ImGui::GetFrameHeight()*.5f;
     auto& io=ImGui::GetIO();io.AddMousePosEvent(x,y);frame(workspace);io.AddMouseButtonEvent(0,true);frame(workspace);io.AddMouseButtonEvent(0,false);settle(workspace);
     require(ImGui::GetTopMostPopupModal()==nullptr,"Not now did not dismiss the update offer.");
@@ -302,7 +302,7 @@ void testUpdates(){
     WorkspaceTestAccess::showUpdate(workspace);settle(workspace);
     auto* modal=ImGui::GetTopMostPopupModal();require(modal!=nullptr,"The install confirmation is missing.");
     auto& io=ImGui::GetIO();
-    io.AddMousePosEvent(modal->DC.CursorStartPos.x+cyui::buttonWidth(cyui::trLabel("Download, close and install").c_str())*.5f,modal->DC.CursorMaxPos.y-ImGui::GetFrameHeight()*.5f);frame(workspace);
+    io.AddMousePosEvent(modal->DC.CursorStartPos.x+cyui::buttonWidth(cyui::trLabel("Open CyInstaller").c_str())*.5f,modal->DC.CursorMaxPos.y-ImGui::GetFrameHeight()*.5f);frame(workspace);
     io.AddMouseButtonEvent(0,true);frame(workspace);io.AddMouseButtonEvent(0,false);settle(workspace);
     require(engine.updateInstalls==1 && engine.installConfirmed && engine.mutations==0,"Explicit update consent did not dispatch the confirmed installer request.");
 }

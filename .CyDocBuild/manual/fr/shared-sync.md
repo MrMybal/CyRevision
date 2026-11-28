@@ -6,6 +6,8 @@ section: Parcours / Collaboration
 parent: sync-and-peers
 order: 28
 sourceRevision: 2
+previous: sync-conflicts
+next:
 ---
 
 ## Créer un partage {#create-a-share}

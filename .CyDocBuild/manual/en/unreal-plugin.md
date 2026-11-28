@@ -6,6 +6,8 @@ section: Extensions
 parent: plugins
 order: 37
 revision: 2
+previous: plugins
+next: engine-integrations
 ---
 
 ## Two separate plugins {#two-separate-plugins}

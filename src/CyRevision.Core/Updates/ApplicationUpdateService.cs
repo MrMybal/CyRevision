@@ -1,31 +1,47 @@
-using System.Net.Http.Headers;
+using System.Diagnostics;
 using System.Reflection;
-using System.Runtime.InteropServices;
-using System.Security.Cryptography;
 using System.Text.Json;
 
 namespace CyRevision.Core.Updates;
 
-public enum UpdatePlatform
+public sealed record ApplicationUpdateInfo(ReleaseVersion CurrentVersion, ReleaseVersion LatestVersion,
+    Uri ReleasePage, string ReleaseNotes, bool IsUpdateAvailable, bool HasCompatiblePackage,
+    string Status, string Severity, bool Mandatory, bool Cached, string Message);
+
+public sealed record CyInstallerResult(int ExitCode, JsonElement Result, string StandardError = "");
+public sealed record CyInstallerLaunchPlan(string ExecutablePath, IReadOnlyList<string> Arguments,
+    int ParentProcessId, bool ExitForRecovery = false);
+
+public interface ICyInstallerProcess
 {
-    Windows,
-    Linux,
-    MacOs,
-    Unsupported
+    Task<CyInstallerResult> RunAsync(string executable, IReadOnlyList<string> arguments, CancellationToken token);
 }
 
-public sealed record ReleaseAsset(string Name, Uri DownloadUri, long Size);
-
-public sealed record ApplicationUpdateInfo(
-    ReleaseVersion CurrentVersion,
-    ReleaseVersion LatestVersion,
-    Uri ReleasePage,
-    DateTimeOffset? PublishedAt,
-    string ReleaseNotes,
-    ReleaseAsset? Package,
-    ReleaseAsset? Checksums)
+public sealed class CyInstallerProcess : ICyInstallerProcess
 {
-    public bool IsUpdateAvailable => LatestVersion.CompareTo(CurrentVersion) > 0;
+    public async Task<CyInstallerResult> RunAsync(string executable, IReadOnlyList<string> arguments, CancellationToken token)
+    {
+        var start = new ProcessStartInfo(executable) { WorkingDirectory = Path.GetDirectoryName(executable)!,
+            UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
+        foreach (var argument in arguments) start.ArgumentList.Add(argument);
+        using var process = Process.Start(start) ?? throw new IOException("CyInstaller could not start.");
+        var output = process.StandardOutput.ReadToEndAsync(token);
+        var errors = process.StandardError.ReadToEndAsync(token);
+        try { await process.WaitForExitAsync(token); }
+        catch { if (!process.HasExited) process.Kill(entireProcessTree: true); throw; }
+        var stdout = await output; var stderr = await errors;
+        JsonElement? result = null, lastError = null;
+        foreach (var line in stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        {
+            try { using var document = JsonDocument.Parse(line);
+                if (document.RootElement.TryGetProperty("type", out var type) && type.GetString() == "result")
+                    result = document.RootElement.Clone();
+                else if (document.RootElement.TryGetProperty("type", out type) && type.GetString() == "error")
+                    lastError = document.RootElement.Clone();
+            } catch (JsonException) { /* Only the final result event is part of the contract. */ }
+        }
+        return new(process.ExitCode, result ?? lastError ?? JsonSerializer.SerializeToElement(new { message = stderr.Trim() }), stderr);
+    }
 }
 
 public readonly record struct ReleaseVersion(
@@ -148,147 +164,105 @@ public readonly record struct ReleaseVersion(
     }
 }
 
+/// <summary>One process adapter. CyInstaller owns release selection, trust, download, replacement and rollback.</summary>
 public sealed class ApplicationUpdateService : IDisposable
 {
-    private readonly HttpClient _httpClient;
-    private readonly bool _ownsHttpClient;
-    private readonly Uri _latestReleaseApi;
-
-    public ApplicationUpdateService(Uri repositoryUri, ReleaseVersion currentVersion, HttpClient? httpClient = null)
-    {
-        ArgumentNullException.ThrowIfNull(repositoryUri);
-        if (!repositoryUri.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) ||
-            !repositoryUri.Host.Equals("github.com", StringComparison.OrdinalIgnoreCase))
-        {
-            throw new ArgumentException("The update repository must be an HTTPS GitHub repository.", nameof(repositoryUri));
-        }
-
-        string[] segments = repositoryUri.AbsolutePath.Trim('/').Split('/', StringSplitOptions.RemoveEmptyEntries);
-        if (segments.Length != 2)
-        {
-            throw new ArgumentException("The update repository URL must contain an owner and repository name.", nameof(repositoryUri));
-        }
-
-        CurrentVersion = currentVersion;
-        RepositoryUri = new Uri($"https://github.com/{segments[0]}/{segments[1]}");
-        _latestReleaseApi = new Uri($"https://api.github.com/repos/{segments[0]}/{segments[1]}/releases/latest");
-        _httpClient = httpClient ?? new HttpClient(new HttpClientHandler { AllowAutoRedirect = true });
-        _ownsHttpClient = httpClient is null;
-    }
-
-    public Uri RepositoryUri { get; }
-
+    public const string AppId = "mrmybal.cyrevision";
+    private readonly ICyInstallerProcess _process;
+    private readonly SemaphoreSlim _gate = new(1, 1);
+    private readonly CancellationTokenSource _lifetime = new();
+    private bool _startupSucceeded;
+    private int _windowLauncher;
+    public bool IsWindowRunning => CyInstallerWindowProcesses.IsRunning(_windowLauncher);
+    public void TrackWindow(int launcherId) { if (launcherId <= 0) throw new ArgumentOutOfRangeException(nameof(launcherId)); _windowLauncher = launcherId; }
+    public string InstallationRoot { get; }
     public ReleaseVersion CurrentVersion { get; }
+    public int OwnerProcessId { get; }
+    public bool AutomaticChecksEnabled { get; }
+    public Uri RepositoryUri { get; } = new("https://github.com/MrMybal/CyRevision");
+    public string EngineDirectory => Path.Combine(InstallationRoot, "_cyinstall");
+    public string EnginePath => Path.Combine(EngineDirectory, OperatingSystem.IsWindows() ? "cyinstall.exe" : "cyinstall");
+    public string WindowPath => Path.Combine(EngineDirectory, OperatingSystem.IsWindows() ? "cyinstall-ui.exe" : "cyinstall-ui");
+    public bool HasInstallationMetadata => Directory.Exists(EngineDirectory);
 
-    public async Task<ApplicationUpdateInfo> CheckAsync(CancellationToken cancellationToken = default)
+    public ApplicationUpdateService(string installationRoot, ReleaseVersion currentVersion,
+        ICyInstallerProcess? process = null, int? ownerProcessId = null, bool automaticChecksEnabled = true)
     {
-        using HttpRequestMessage request = CreateRequest(_latestReleaseApi);
-        using HttpResponseMessage response = await _httpClient.SendAsync(request, cancellationToken);
-        response.EnsureSuccessStatusCode();
-
-        await using Stream content = await response.Content.ReadAsStreamAsync(cancellationToken);
-        using JsonDocument document = await JsonDocument.ParseAsync(content, cancellationToken: cancellationToken);
-        JsonElement root = document.RootElement;
-
-        bool isDraft = root.TryGetProperty("draft", out JsonElement draftElement) && draftElement.GetBoolean();
-        bool isPreRelease = root.TryGetProperty("prerelease", out JsonElement preReleaseElement) && preReleaseElement.GetBoolean();
-        if (isDraft || isPreRelease)
-        {
-            throw new InvalidDataException("The update endpoint returned a draft or prerelease instead of a stable release.");
-        }
-
-        string tag = root.GetProperty("tag_name").GetString() ?? throw new InvalidDataException("The release has no tag.");
-        ReleaseVersion latestVersion = ReleaseVersion.Parse(tag);
-        Uri releasePage = ReadHttpsUri(root.GetProperty("html_url").GetString(), "release page");
-        string notes = root.TryGetProperty("body", out JsonElement notesElement)
-            ? notesElement.GetString() ?? string.Empty
-            : string.Empty;
-        DateTimeOffset? publishedAt = root.TryGetProperty("published_at", out JsonElement dateElement) &&
-                                      DateTimeOffset.TryParse(dateElement.GetString(), out DateTimeOffset parsedDate)
-            ? parsedDate
-            : null;
-
-        List<ReleaseAsset> assets = [];
-        if (root.TryGetProperty("assets", out JsonElement assetsElement))
-        {
-            foreach (JsonElement assetElement in assetsElement.EnumerateArray())
-            {
-                string? name = assetElement.GetProperty("name").GetString();
-                string? downloadUrl = assetElement.GetProperty("browser_download_url").GetString();
-                long size = assetElement.TryGetProperty("size", out JsonElement sizeElement)
-                    ? sizeElement.GetInt64()
-                    : 0;
-                if (!string.IsNullOrWhiteSpace(name) && Uri.TryCreate(downloadUrl, UriKind.Absolute, out Uri? uri) &&
-                    uri.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
-                {
-                    assets.Add(new ReleaseAsset(name, uri, size));
-                }
-            }
-        }
-
-        (UpdatePlatform platform, Architecture architecture) = DetectCurrentPlatform();
-        ReleaseAsset? package = SelectPackage(assets, platform, architecture);
-        ReleaseAsset? checksums = assets.FirstOrDefault(asset =>
-            asset.Name.Equals("SHA256SUMS.txt", StringComparison.OrdinalIgnoreCase));
-        return new ApplicationUpdateInfo(
-            CurrentVersion,
-            latestVersion,
-            releasePage,
-            publishedAt,
-            notes,
-            package,
-            checksums);
+        InstallationRoot = Path.GetFullPath(installationRoot); CurrentVersion = currentVersion;
+        _process = process ?? new CyInstallerProcess(); OwnerProcessId = ownerProcessId ?? Environment.ProcessId;
+        if (OwnerProcessId <= 0) throw new ArgumentOutOfRangeException(nameof(ownerProcessId));
+        AutomaticChecksEnabled = automaticChecksEnabled;
     }
 
-    public async Task<string> DownloadAsync(
-        ApplicationUpdateInfo update,
-        string updatesDirectory,
-        IProgress<double>? progress = null,
-        CancellationToken cancellationToken = default)
+    private void RequireManagedInstallation()
     {
-        ArgumentNullException.ThrowIfNull(update);
-        ArgumentException.ThrowIfNullOrWhiteSpace(updatesDirectory);
-        ReleaseAsset package = update.Package ?? throw new InvalidOperationException("No compatible update package is available.");
-        ReleaseAsset checksums = update.Checksums ?? throw new InvalidDataException("The release does not contain SHA256SUMS.txt.");
-
-        string packageName = Path.GetFileName(package.Name);
-        if (string.IsNullOrWhiteSpace(packageName) || !packageName.Equals(package.Name, StringComparison.Ordinal))
-        {
-            throw new InvalidDataException("The update package name is unsafe.");
-        }
-
-        string checksumManifest = await DownloadTextAsync(checksums.DownloadUri, cancellationToken);
-        string expectedHash = ReadExpectedHash(checksumManifest, packageName) ??
-                              throw new InvalidDataException($"No SHA-256 checksum was published for {packageName}.");
-
-        string versionDirectory = Path.Combine(updatesDirectory, update.LatestVersion.ToString());
-        Directory.CreateDirectory(versionDirectory);
-        string destinationPath = Path.Combine(versionDirectory, packageName);
-        string temporaryPath = destinationPath + ".download";
-
-        try
-        {
-            await DownloadFileAsync(package, temporaryPath, progress, cancellationToken);
-            string actualHash = await ComputeSha256Async(temporaryPath, cancellationToken);
-            if (!actualHash.Equals(expectedHash, StringComparison.OrdinalIgnoreCase))
-            {
-                throw new InvalidDataException("The downloaded update failed SHA-256 verification.");
-            }
-
-            File.Move(temporaryPath, destinationPath, overwrite: true);
-            progress?.Report(1);
-            return destinationPath;
-        }
-        catch
-        {
-            if (File.Exists(temporaryPath))
-            {
-                File.Delete(temporaryPath);
-            }
-
-            throw;
-        }
+        if (!File.Exists(EnginePath) || !File.Exists(WindowPath) || !File.Exists(Path.Combine(EngineDirectory, "app-install.json")))
+            throw new InvalidOperationException("Install or repair CyRevision with its CyInstaller setup. Existing settings and projects are preserved.");
+        using var receipt = JsonDocument.Parse(File.ReadAllText(Path.Combine(EngineDirectory, "app-install.json")));
+        if (!receipt.RootElement.TryGetProperty("app_id", out var id) || id.GetString() != AppId)
+            throw new InvalidDataException("The CyInstaller installation belongs to a different application. Repair CyRevision with its setup.");
+        if (receipt.RootElement.TryGetProperty("install_dir", out var directory) && directory.GetString() is { } installed &&
+            Path.IsPathRooted(installed) && !string.Equals(Path.GetFullPath(installed).TrimEnd(Path.DirectorySeparatorChar),
+                InstallationRoot.TrimEnd(Path.DirectorySeparatorChar), OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+            throw new InvalidDataException("This engine receipt belongs to another installation. Use this copy's complete portable archive or repair its setup.");
+        if (receipt.RootElement.TryGetProperty("portable", out var portable) && portable.ValueKind == JsonValueKind.True &&
+            Configuration.ApplicationPaths.ReadPortable(InstallationRoot) is null)
+            throw new InvalidDataException("Restore this portable copy from its complete CyRevision portable archive.");
     }
+
+    private async Task<CyInstallerResult> RunAsync(string command, CancellationToken token, params string[] extra)
+    {
+        RequireManagedInstallation();
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(token, _lifetime.Token);
+        await _gate.WaitAsync(cancellation.Token);
+        try { return await _process.RunAsync(EnginePath, new[] { "--json", command }.Concat(extra).ToArray(), cancellation.Token); }
+        finally { _gate.Release(); }
+    }
+    private static string Text(JsonElement value, string name, string fallback = "") =>
+        value.TryGetProperty(name, out var item) && item.ValueKind == JsonValueKind.String ? item.GetString() ?? fallback : fallback;
+    private static bool Flag(JsonElement value, string name) => value.TryGetProperty(name, out var item) && item.ValueKind == JsonValueKind.True;
+    private static void RequireResult(CyInstallerResult result, params int[] allowed)
+    {
+        if (!allowed.Contains(result.ExitCode) || Text(result.Result, "type") != "result" ||
+            !result.Result.TryGetProperty("code", out var code) || code.GetInt32() != result.ExitCode)
+            throw new InvalidOperationException($"CyInstaller ({result.ExitCode}): {Text(result.Result, "message", result.StandardError.Trim())}");
+    }
+    public async Task<ApplicationUpdateInfo> CheckAsync(CancellationToken cancellationToken = default, bool automatic = false)
+    {
+        if (IsWindowRunning) throw new InvalidOperationException("Use the already open CyInstaller window, or close it before checking again.");
+        var result = await RunAsync("check", cancellationToken, automatic ? new[] { "--auto" } : Array.Empty<string>());
+        RequireResult(result, 0, 100, 102);
+        var value = result.Result;
+        var notes = value.TryGetProperty("changelog", out var changes) && changes.ValueKind == JsonValueKind.Array
+            ? string.Join("\n\n", changes.EnumerateArray().Select(entry => Text(entry, "notes"))) : "";
+        var release = Text(value, "release_url");
+        var releasePage = Uri.TryCreate(release, UriKind.Absolute, out var uri) && uri.Scheme == "https" ? uri : new Uri(RepositoryUri, "CyRevision/releases");
+        return new(CurrentVersion, ReleaseVersion.Parse(Text(value, "latest_version", CurrentVersion.ToString())),
+            releasePage, notes, result.ExitCode is 100 or 102, !value.TryGetProperty("warning", out _),
+            Text(value, "status"), Text(value, "severity"), Flag(value, "mandatory"), Flag(value, "cached"), Text(value, "message"));
+    }
+    public async Task<CyInstallerLaunchPlan?> StartupAsync(CancellationToken token = default)
+    {
+        if (!HasInstallationMetadata) return null;
+        var result = await RunAsync("startup", token); RequireResult(result, 0, 103);
+        _startupSucceeded = result.ExitCode == 0;
+        return result.ExitCode == 103 ? CreateWindowPlan(OwnerProcessId, recovery: true) : null;
+    }
+    public async Task ConfirmAsync(CancellationToken token = default)
+    {
+        if (!_startupSucceeded) return;
+        var result = await RunAsync("confirm", token); RequireResult(result, 0);
+    }
+    public CyInstallerLaunchPlan CreateWindowPlan(int? processId = null, bool recovery = false)
+    {
+        RequireManagedInstallation();
+        if (IsWindowRunning) throw new InvalidOperationException("The CyInstaller window is already open.");
+        var owner = processId ?? OwnerProcessId;
+        if (owner <= 0) throw new ArgumentOutOfRangeException(nameof(processId));
+        return new(WindowPath, recovery ? new[] { "startup", "--wait-pid", owner.ToString(System.Globalization.CultureInfo.InvariantCulture), "--relaunch" }
+            : new[] { "update", "ui", "--wait-pid", owner.ToString(System.Globalization.CultureInfo.InvariantCulture), "--relaunch" }, owner, recovery);
+    }
+    public void Dispose() { _lifetime.Cancel(); _lifetime.Dispose(); }
 
     public static ReleaseVersion ReadCurrentVersion(Assembly assembly)
     {
@@ -308,185 +282,4 @@ public sealed class ApplicationUpdateService : IDisposable
             Math.Max(0, assemblyVersion?.Build ?? 0));
     }
 
-    public static (UpdatePlatform Platform, Architecture Architecture) DetectCurrentPlatform()
-    {
-        UpdatePlatform platform = OperatingSystem.IsWindows()
-            ? UpdatePlatform.Windows
-            : OperatingSystem.IsLinux()
-                ? UpdatePlatform.Linux
-                : OperatingSystem.IsMacOS()
-                    ? UpdatePlatform.MacOs
-                    : UpdatePlatform.Unsupported;
-        return (platform, RuntimeInformation.ProcessArchitecture);
-    }
-
-    public static ReleaseAsset? SelectPackage(
-        IEnumerable<ReleaseAsset> assets,
-        UpdatePlatform platform,
-        Architecture architecture)
-    {
-        ArgumentNullException.ThrowIfNull(assets);
-        string? runtime = GetRuntimeIdentifier(platform, architecture);
-        if (runtime is null)
-        {
-            return null;
-        }
-
-        ReleaseAsset[] compatibleAssets = assets
-            .Where(asset => asset.Name.Contains(runtime, StringComparison.OrdinalIgnoreCase))
-            .Where(asset => !asset.Name.Contains("SHA256SUMS", StringComparison.OrdinalIgnoreCase))
-            .ToArray();
-
-        return platform switch
-        {
-            UpdatePlatform.Windows => compatibleAssets
-                .OrderByDescending(asset => asset.Name.Contains("Setup", StringComparison.OrdinalIgnoreCase))
-                .ThenByDescending(asset => asset.Name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
-                .FirstOrDefault(),
-            UpdatePlatform.Linux => compatibleAssets
-                .OrderByDescending(asset => asset.Name.EndsWith(".deb", StringComparison.OrdinalIgnoreCase))
-                .ThenByDescending(asset => asset.Name.EndsWith(".tar.gz", StringComparison.OrdinalIgnoreCase))
-                .FirstOrDefault(),
-            UpdatePlatform.MacOs => compatibleAssets
-                .OrderByDescending(asset => asset.Name.EndsWith(".dmg", StringComparison.OrdinalIgnoreCase))
-                .ThenByDescending(asset => asset.Name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
-                .FirstOrDefault(),
-            _ => null
-        };
-    }
-
-    public void Dispose()
-    {
-        if (_ownsHttpClient)
-        {
-            _httpClient.Dispose();
-        }
-    }
-
-    private async Task DownloadFileAsync(
-        ReleaseAsset asset,
-        string destinationPath,
-        IProgress<double>? progress,
-        CancellationToken cancellationToken)
-    {
-        using HttpRequestMessage request = CreateRequest(asset.DownloadUri);
-        using HttpResponseMessage response = await _httpClient.SendAsync(
-            request,
-            HttpCompletionOption.ResponseHeadersRead,
-            cancellationToken);
-        response.EnsureSuccessStatusCode();
-
-        long totalLength = response.Content.Headers.ContentLength ?? asset.Size;
-        await using Stream source = await response.Content.ReadAsStreamAsync(cancellationToken);
-        await using FileStream destination = new(
-            destinationPath,
-            FileMode.Create,
-            FileAccess.Write,
-            FileShare.None,
-            bufferSize: 81920,
-            useAsync: true);
-        byte[] buffer = new byte[81920];
-        long downloaded = 0;
-        while (true)
-        {
-            int read = await source.ReadAsync(buffer, cancellationToken);
-            if (read == 0)
-            {
-                break;
-            }
-
-            await destination.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
-            downloaded += read;
-            if (totalLength > 0)
-            {
-                progress?.Report(Math.Clamp(downloaded / (double)totalLength, 0, 1));
-            }
-        }
-    }
-
-    private async Task<string> DownloadTextAsync(Uri uri, CancellationToken cancellationToken)
-    {
-        using HttpRequestMessage request = CreateRequest(uri);
-        using HttpResponseMessage response = await _httpClient.SendAsync(request, cancellationToken);
-        response.EnsureSuccessStatusCode();
-        return await response.Content.ReadAsStringAsync(cancellationToken);
-    }
-
-    private static HttpRequestMessage CreateRequest(Uri uri)
-    {
-        HttpRequestMessage request = new(HttpMethod.Get, uri);
-        request.Headers.UserAgent.Add(new ProductInfoHeaderValue("CyRevision", "1.0"));
-        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
-        request.Headers.Add("X-GitHub-Api-Version", "2022-11-28");
-        return request;
-    }
-
-    private static Uri ReadHttpsUri(string? value, string description)
-    {
-        if (!Uri.TryCreate(value, UriKind.Absolute, out Uri? uri) ||
-            !uri.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
-        {
-            throw new InvalidDataException($"The {description} URL is invalid.");
-        }
-
-        return uri;
-    }
-
-    private static string? GetRuntimeIdentifier(UpdatePlatform platform, Architecture architecture)
-    {
-        string? architectureName = architecture switch
-        {
-            Architecture.X64 => "x64",
-            Architecture.Arm64 => "arm64",
-            _ => null
-        };
-        if (architectureName is null)
-        {
-            return null;
-        }
-
-        return platform switch
-        {
-            UpdatePlatform.Windows when architecture == Architecture.Arm64 => "win-x64",
-            UpdatePlatform.Windows => $"win-{architectureName}",
-            UpdatePlatform.Linux => $"linux-{architectureName}",
-            UpdatePlatform.MacOs => $"osx-{architectureName}",
-            _ => null
-        };
-    }
-
-    private static string? ReadExpectedHash(string manifest, string packageName)
-    {
-        foreach (string line in manifest.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n'))
-        {
-            string trimmed = line.Trim();
-            if (trimmed.Length < 67)
-            {
-                continue;
-            }
-
-            string hash = trimmed[..64];
-            string name = trimmed[64..].TrimStart(' ', '*');
-            if (name.Equals(packageName, StringComparison.Ordinal) &&
-                hash.All(character => char.IsAsciiHexDigit(character)))
-            {
-                return hash;
-            }
-        }
-
-        return null;
-    }
-
-    private static async Task<string> ComputeSha256Async(string path, CancellationToken cancellationToken)
-    {
-        await using FileStream stream = new(
-            path,
-            FileMode.Open,
-            FileAccess.Read,
-            FileShare.Read,
-            bufferSize: 81920,
-            useAsync: true);
-        byte[] hash = await SHA256.HashDataAsync(stream, cancellationToken);
-        return Convert.ToHexString(hash).ToLowerInvariant();
-    }
 }

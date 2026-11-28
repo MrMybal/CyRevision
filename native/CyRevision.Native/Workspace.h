@@ -11,6 +11,7 @@
 #include <unordered_set>
 #include <deque>
 #include <functional>
+#include <memory>
 
 namespace cyrevision {
 std::string text(const Json& object,const char* key,const std::string& fallback="");
@@ -36,6 +37,8 @@ class Workspace {
     std::string lastObservedAppearance_;
     bool descending_=false, openWorkspace_=false, layoutChecked_=false, resetLayout_=false, selectTable_=true, showSettings_=false, themeEditor_=false;
     bool requestingState_=false, pendingAction_=false, done_=false;
+    unsigned long updaterProcessId_=0;
+    std::shared_ptr<void> updaterLauncher_;
     bool updateOpen_=false, offerUpdateAfterCheck_=false;
     std::string requestedUpdateRevision_;
     std::string seenUpdateVersion_;
@@ -151,6 +154,7 @@ public:
     Json desktopPreferences()const{return state_.value("preferences",Json::object()).value("desktop",Json::object());}
     unsigned long long stateGeneration()const{return stateGeneration_;}
     bool done() const { return done_; }
+    bool updaterWindowRunning() const;
     bool ready() const { return state_.value("ready",false); }
     bool settled() const {return ready() && !busy() && !openWorkspace_;}
     bool captureReady() const{return settled() && !state_.value("projectLoading",false) && !loading(workspace_) && (workspace_!="changes" || !flag("IsWorkingTreeDiffLoading"));}

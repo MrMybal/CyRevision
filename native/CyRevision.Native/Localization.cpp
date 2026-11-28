@@ -3,6 +3,8 @@
 namespace cyrevision {
 void registerAppTranslations(){
     cyui::registerTranslations("fr",{
+        {"Open CyInstaller","Ouvrir CyInstaller"},
+        {"CyInstaller verifies and installs the update. CyRevision stays open until you accept; save your work before confirming its normal close request.","CyInstaller vérifie et installe la mise à jour. CyRevision reste ouvert tant que vous ne l’acceptez pas ; enregistrez votre travail avant de confirmer sa demande de fermeture normale."},
         {"Legacy assistants","Assistants existants"},{"Provider ID","ID du fournisseur"},{"API key environment name","Nom de variable de la clé API"},
         {"Allow UI navigation and selection","Autoriser la navigation et la sélection"},{"Allow publication and sending","Autoriser la publication et les envois"},
         {"Allow network operations","Autoriser les opérations réseau"},

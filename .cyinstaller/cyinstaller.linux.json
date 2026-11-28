@@ -1,0 +1,133 @@
+{
+  "$schema": "https://raw.githubusercontent.com/MrMybal/CyInstaller/main/schema/cyinstaller.schema.json",
+  "schema_version": 1,
+  "app": {
+    "id": "mrmybal.cyrevision",
+    "name": "CyRevision",
+    "file_name": "CyRevision",
+    "publisher": "Cyberalien",
+    "description": {
+      "en": "Git, synchronization and project collaboration.",
+      "fr": "Git, synchronisation et collaboration sur les projets."
+    },
+    "homepage": "https://github.com/MrMybal/CyRevision",
+    "icon": "assets/cyrevision.ico",
+    "license": "assets/LICENSE.txt"
+  },
+  "source": {
+    "github": "MrMybal/CyRevision"
+  },
+  "platforms": {
+    "windows": {
+      "archs": [
+        "x64"
+      ],
+      "min_os": "10.0.17763",
+      "main_executable": "CyRevision.Native.exe"
+    },
+    "linux": {
+      "archs": [
+        "x64"
+      ],
+      "min_os": "Ubuntu 24.04 / glibc 2.39",
+      "main_executable": "CyRevision.Desktop"
+    }
+  },
+  "install": {
+    "scopes": [
+      "user",
+      "machine"
+    ],
+    "default_scope": "user",
+    "default_dir": {
+      "user": "{programs}/CyRevision-CyInstaller",
+      "machine": "{programfiles}/CyRevision-CyInstaller"
+    },
+    "allow_custom_dir": true,
+    "launch_after_install": true
+  },
+  "paths": {
+    "config": "{appdata}/CyRevision",
+    "data": "{localappdata}/CyRevision",
+    "cache": "{localappdata}/CyRevision/cache",
+    "logs": "{localappdata}/CyRevision/logs"
+  },
+  "files": {
+    "mutable": []
+  },
+  "options": [
+    {
+      "id": "desktop_shortcut",
+      "type": "bool",
+      "label": {
+        "en": "Create a desktop shortcut",
+        "fr": "Créer un raccourci sur le Bureau"
+      },
+      "default": false
+    }
+  ],
+  "prerequisites": [
+    {
+      "id": "git",
+      "min_version": "2.40",
+      "arch": "x64",
+      "required": false,
+      "reason": {
+        "en": "Required for Git repository operations.",
+        "fr": "Nécessaire aux opérations sur les dépôts Git."
+      }
+    }
+  ],
+  "integration": {
+    "shortcuts": [
+      {
+        "location": "start_menu",
+        "name": "CyRevision (CyInstaller)",
+        "target": "{install_dir}/{app.main_executable}"
+      },
+      {
+        "location": "desktop",
+        "name": "CyRevision (CyInstaller)",
+        "target": "{install_dir}/{app.main_executable}",
+        "option": "desktop_shortcut"
+      }
+    ]
+  },
+  "update": {
+    "channels": [
+      "stable",
+      "beta"
+    ],
+    "check_interval_hours": 24,
+    "confirm_startup": true,
+    "confirm_attempts": 3
+  },
+  "signing": {
+    "mode": "github"
+  },
+  "portable": {
+    "windows": true,
+    "linux": true,
+    "config": "UserData/config",
+    "data": "UserData/data",
+    "cache": "UserData/cache",
+    "logs": "UserData/logs",
+    "preserve": [
+      "profiles",
+      ".cyrevision"
+    ]
+  },
+  "linux_packages": {
+    "run": true,
+    "deb": {
+      "enabled": true,
+      "package": "cyrevision",
+      "maintainer": "CyberAlien <9800352+MrMybal@users.noreply.github.com>",
+      "depends": "libc6 (>= 2.38), libstdc++6 (>= 13.1), libgcc-s1, libcurl4t64, libicu74, libssl3t64, libx11-6, libice6, libsm6, libfontconfig1, ca-certificates",
+      "section": "devel",
+      "apt": {
+        "enabled": false
+      }
+    }
+  }
+}

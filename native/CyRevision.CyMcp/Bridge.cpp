@@ -115,8 +115,16 @@ struct Runtime {
         if(command=="serve"){
             if(http)throw Error("Busy","The local endpoint is already running.");
             auto endpoint=[this](const Json& value,const CallContext& original){auto external=original;external.principal="application";external.performance=performance;return value.contains("jsonrpc")?mcp->handle(value,external):dispatch_app(*registry,value,external);};
-            if(access.require_token)http=std::make_unique<LocalHttpServer>(request.at("token").get<std::string>(),endpoint);
-            else http=std::make_unique<LocalHttpServer>(LocalHttpServer::UnauthenticatedLoopback{},endpoint);
+            LocalMcpEndpoint local_mcp;
+            local_mcp.name="CyRevision";
+            // McpServer reports this SDK server version in server/discover and initialize.
+            local_mcp.version=version;
+            local_mcp.requires_token=[this]{return access.require_token;};
+            local_mcp.handler=[this](const Json& value,const CallContext& original){auto external=original;external.principal="application";external.performance=performance;return mcp->handle(value,external);};
+            // The separate MCP handler accepts JSON-RPC only. /v1 keeps the existing
+            // SDK/CLI authentication and operation policy for the selected profile.
+            if(access.require_token)http=std::make_unique<LocalHttpServer>(request.at("token").get<std::string>(),endpoint,4,provider_message_limit,local_mcp);
+            else http=std::make_unique<LocalHttpServer>(LocalHttpServer::UnauthenticatedLoopback{},endpoint,4,provider_message_limit,local_mcp);
             return {{"port",http->start(request.value("port",0))},{"accessProfile",options.value("accessProfile","free")},{"requireToken",access.require_token},{"controlOperations",access.control_operations}};
         }
         if(command=="stop-server"){if(http)http->stop();http.reset();return Json::object();}

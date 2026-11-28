@@ -2083,7 +2083,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
     }
 
     public bool CanInstallUpdate =>
-        HasUpdateAvailable && _availableUpdate?.Package is not null && !IsCheckingForUpdates && !IsDownloadingUpdate;
+        HasUpdateAvailable && _availableUpdate?.HasCompatiblePackage == true && !IsCheckingForUpdates && !IsDownloadingUpdate;
 
     public string? UpdateReleasePageUrl => _availableUpdate?.ReleasePage.AbsoluteUri;
 
@@ -5497,11 +5497,28 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
         set => SetProperty(ref _pullRequestReviewBody, value);
     }
 
+    internal void TrackUpdateWindow(int processId) => _updateService.TrackWindow(processId);
+    internal CyInstallerLaunchPlan? StartupRecoveryPlan { get; private set; }
+    internal CyInstallerLaunchPlan CreateUpdateWindowPlan(int? owner = null) => _updateService.CreateWindowPlan(owner);
+
     public async Task InitializeAsync()
+    {
+        try { using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+            StartupRecoveryPlan = await _updateService.StartupAsync(timeout.Token); }
+        catch (Exception error) { UpdateStatus = error.Message; HasUpdateCheckFailed = true; }
+        if (StartupRecoveryPlan is not null) return;
+        await InitializeApplicationAsync();
+        if (!_applicationInitializationSucceeded) return;
+        try { using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20)); await _updateService.ConfirmAsync(timeout.Token); }
+        catch (Exception error) { UpdateStatus = error.Message; HasUpdateCheckFailed = true; }
+    }
+
+    private bool _applicationInitializationSucceeded;
+    private async Task InitializeApplicationAsync()
     {
         // Updates belong to the application, not to the selected repository.
         // Start before plugins/catalogue loading, which can be slow or fail.
-        _ = CheckForUpdatesAsync();
+        if (_updateService.AutomaticChecksEnabled) _ = CheckForUpdatesCoreAsync(automatic: true);
         await _pluginManager.InitializeAsync();
         _legacyProjectPluginIds = _pluginManager.LoadedPluginIds
             .OrderBy(id => id, StringComparer.OrdinalIgnoreCase)
@@ -5570,6 +5587,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
             {
                 SelectedProject = Projects[0];
             }
+            _applicationInitializationSucceeded = true;
         }, "Prêt");
     }
 
@@ -8542,98 +8560,32 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
         return Version.TryParse(normalized, out Version? version) ? version : new Version();
     }
 
-    public async Task CheckForUpdatesAsync()
-    {
-        if (!CanCheckForUpdates)
-        {
-            return;
-        }
+    public Task CheckForUpdatesAsync() => CheckForUpdatesCoreAsync(automatic: false);
 
-        bool notifyUpdateAvailable = false;
-        IsCheckingForUpdates = true;
-        HasUpdateCheckFailed = false;
-        UpdateStatus = "Recherche de la dernière release publiée…";
+    private async Task CheckForUpdatesCoreAsync(bool automatic)
+    {
+        if (!CanCheckForUpdates) return;
+        bool notify = false; IsCheckingForUpdates = true; HasUpdateCheckFailed = false;
+        UpdateStatus = "CyInstaller is checking for updates…";
         try
         {
-            using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(20));
-            ApplicationUpdateInfo update = await _updateService.CheckAsync(timeout.Token);
-            _availableUpdate = update;
-            LatestApplicationVersion = update.LatestVersion.ToString();
-            HasUpdateAvailable = update.IsUpdateAvailable;
-            UpdateReleaseNotes = update.ReleaseNotes.Trim();
-            OnPropertyChanged(nameof(UpdateReleasePageUrl));
-            OnPropertyChanged(nameof(CanInstallUpdate));
-
-            if (!update.IsUpdateAvailable)
-            {
-                UpdateStatus = $"CyRevision {CurrentApplicationVersion} est à jour.";
-            }
-            else if (update.Package is null)
-            {
-                UpdateStatus = $"Version {LatestApplicationVersion} disponible, mais aucun installateur compatible n'a été publié.";
-            }
-            else
-            {
-                UpdateStatus = $"Version {LatestApplicationVersion} disponible · {update.Package.Name}";
-            }
-
-            notifyUpdateAvailable = update.IsUpdateAvailable;
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+            var update = await _updateService.CheckAsync(timeout.Token, automatic);
+            _availableUpdate = update; LatestApplicationVersion = update.LatestVersion.ToString();
+            HasUpdateAvailable = update.IsUpdateAvailable; UpdateReleaseNotes = update.ReleaseNotes.Trim();
+            UpdateStatus = update.Message; notify = update.IsUpdateAvailable;
         }
-        catch (Exception exception)
+        catch (Exception error)
         {
-            _availableUpdate = null;
-            HasUpdateAvailable = false;
-            HasUpdateCheckFailed = true;
-            UpdateStatus = $"Vérification impossible : {exception.Message}";
-            OnPropertyChanged(nameof(UpdateReleasePageUrl));
-            OnPropertyChanged(nameof(CanInstallUpdate));
+            _availableUpdate = null; HasUpdateAvailable = false; HasUpdateCheckFailed = true;
+            UpdateStatus = error.Message;
         }
         finally
         {
-            HasCheckedForUpdates = true;
-            UpdateCheckRevision++;
-            IsCheckingForUpdates = false;
+            HasCheckedForUpdates = true; UpdateCheckRevision++; IsCheckingForUpdates = false;
+            OnPropertyChanged(nameof(UpdateReleasePageUrl)); OnPropertyChanged(nameof(CanInstallUpdate));
         }
-
-        if (notifyUpdateAvailable)
-        {
-            UpdateAvailable?.Invoke(this, EventArgs.Empty);
-        }
-    }
-
-    public async Task<string?> DownloadAvailableUpdateAsync(CancellationToken cancellationToken=default)
-    {
-        if (!CanInstallUpdate || _availableUpdate is null)
-        {
-            return null;
-        }
-
-        IsDownloadingUpdate = true;
-        UpdateProgress = 0;
-        try
-        {
-            Progress<double> progress = new(value =>
-            {
-                UpdateProgress = Math.Round(value * 100, 1);
-                UpdateStatus = $"Téléchargement et vérification… {value:P0}";
-            });
-            string path = await _updateService.DownloadAsync(
-                _availableUpdate,
-                Path.Combine(_applicationPaths.CacheDirectory, "updates"),
-                progress,cancellationToken);
-            UpdateProgress = 100;
-            UpdateStatus = "Mise à jour téléchargée et vérifiée par SHA-256. L'installateur va s'ouvrir.";
-            return path;
-        }
-        catch (Exception exception)
-        {
-            UpdateStatus = $"Téléchargement impossible : {exception.Message}";
-            return null;
-        }
-        finally
-        {
-            IsDownloadingUpdate = false;
-        }
+        if (notify) UpdateAvailable?.Invoke(this, EventArgs.Empty);
     }
 
     public async Task AddExistingRepositoryAsync(string path)
@@ -14779,7 +14731,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
             "_vpnFileExchangeHost" or "_subscribedUnrealPlugin" or "_subscribedUnityPlugin" or "_subscribedGodotPlugin" or "_currentRemoteBuildJob" or "_availableUpdate" or
             "_selectedLanguage" or
             "_latestApplicationVersion" or "_updateStatus" or "_updateReleaseNotes" or
-            "_hasUpdateAvailable" or "_isCheckingForUpdates" or "_isDownloadingUpdate" or "_updateProgress" or
+            "_applicationInitializationSucceeded" or "_hasUpdateAvailable" or "_isCheckingForUpdates" or "_isDownloadingUpdate" or "_updateProgress" or
             "_hasCheckedForUpdates" or "_hasUpdateCheckFailed" or "_updateCheckRevision" or
             "_selectedPlugin" or "_selectedAiConversation" or "_suppressAiConversationSelection" or
             "_isUnrealIntegrationEnabled" or "_isUnityIntegrationEnabled" or "_isGodotIntegrationEnabled" or "_discordIsRunning") &&

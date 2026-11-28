@@ -1,0 +1,12 @@
+{
+  "version": "0.1.0",
+  "revision": "410d520f2f7298f61f8046b27d1e7ce0f338a37a",
+  "repository": "https://github.com/MrMybal/CyInstaller",
+  "release": "v0.1.0",
+  "platform": "linux-x64",
+  "archive_sha256": "139e5720dc2ce44e4664db1a3dc7f549908bbeb104bcd263be435118ae92edd6",
+  "files": {
+    "cyinstall": "24b735f3a558fb4b5b3b4126305888b1871b4f5bd41514a984c2fa21eb7a0ed5",
+    "cyinstall-ui": "6a09a502a3d411bc989c385588b5943c0f83acac3032d9850b1a3e0d9f55e623"
+  }
+}

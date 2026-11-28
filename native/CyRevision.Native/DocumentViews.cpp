@@ -67,7 +67,8 @@ void Workspace::transcriptPanel(const char* source,const char* id,ImVec2 size){
     if(table.contains("rows"))for(const auto& row:table["rows"]){const auto& values=row["values"];
         auto body=text(values,"Body",text(values,"Text",text(values,"Message")));
         auto attachment=text(values,"AttachmentName");if(!attachment.empty())body+="\n\n"+cyui::tr("Attachment")+": "+attachment;
-        messages.push_back({uiIdentity(std::string(source)+":"+text(row,"key")),text(values,"Author",text(values,"RoleLabel",text(values,"Role"))),body,text(values,"CreatedText",text(values,"TimestampText",text(values,"SentAt")))});
+        // The transcript is a read-only projection; mutations remain host commands.
+        messages.push_back({uiIdentity(std::string(source)+":"+text(row,"key")),text(values,"Author",text(values,"RoleLabel",text(values,"Role"))),body,text(values,"CreatedText",text(values,"TimestampText",text(values,"SentAt"))),{},false});
     }
     auto result=cyui::transcript("##transcript",transcripts_[tableKey(id)],messages,size);
     if(!result.link.empty())documentLink(result.link);

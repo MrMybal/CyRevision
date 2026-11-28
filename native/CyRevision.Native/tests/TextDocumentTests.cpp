@@ -1,8 +1,12 @@
 #include "TextViewer.h"
 #include "UiIdentity.h"
 #include <TextEditor.h>
+#include <cyui/CyUI.h>
 #include <iostream>
 #include <stdexcept>
+#include <string_view>
+static_assert(std::string_view(CYUI_VERSION)=="1.3.0" && CYUI_VERSION_NUM==10300,
+              "The native frontend must compile against the pinned CyUI 1.3.0 headers.");
 using namespace cyrevision;
 static void require(bool value,const char* message){if(!value)throw std::runtime_error(message);}
 int main(){try{
@@ -17,7 +21,11 @@ int main(){try{
     TextViewer large;large.prepare("--- /dev/null\n+++ b/large.json\n@@ -0,0 +1,1 @@\n+{\"value\":\""+std::string(1024*1024,'x')+"\"}\n[Preview truncated: host budget]\n");
     require(large.document().truncated && large.document().added==1,"Bounded preview metadata was not retained.");
     require(cyui::codeLanguageForPath("settings.JSON")==cyui::CodeLanguage::json && cyui::codeLanguageForPath("DefaultEngine.ini")==cyui::CodeLanguage::ini,"Shared syntax catalogue is not used.");
-    require(cyui::codeLanguages().size()>=101,"Extended shared syntax catalogue was not linked.");
+    require(cyui::codeLanguages().size()>=104,"Extended shared syntax catalogue was not linked.");
+    require(cyui::codeLanguageForPath("sample.verse")==cyui::CodeLanguage::verse &&
+            cyui::codeLanguageForPath("sample.zig")==cyui::CodeLanguage::zig &&
+            cyui::codeLanguageForPath("build.zig.zon")==cyui::CodeLanguage::zon,
+            "CyUI 1.3 syntax modes did not reach the application's path detection.");
     auto* context=ImGui::CreateContext();
     {
         SourceEditor editor;const std::string text="\xc3\xa9\xf0\x9f\x98\x80\r\n\tX\r\nlast";
@@ -36,5 +44,5 @@ int main(){try{
     }
     ImGui::DestroyContext(context);
     require(uiIdentity("property-a")!=0 && uiIdentity("property-a")!=uiIdentity("property-b"),"UI IDs are not stable and distinct.");
-    std::cout<<"CyUI adapter tests passed.\n";return 0;
+    std::cout<<"CyUI "<<CYUI_VERSION<<" ("<<CYUI_VERSION_NUM<<") adapter tests passed.\n";return 0;
 }catch(const std::exception& error){std::cerr<<error.what()<<'\n';return 1;}}

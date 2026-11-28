@@ -6,6 +6,8 @@ section: Extensions
 parent: plugins
 order: 38
 sourceRevision: 2
+previous: unreal-plugin
+next:
 ---
 
 ## Activer le fournisseur adapté {#enable-the-matching-provider}

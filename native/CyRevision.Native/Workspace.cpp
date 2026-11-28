@@ -10,6 +10,8 @@
 #include <cctype>
 #include <filesystem>
 #include <map>
+#include <tlhelp32.h>
+#include <set>
 
 namespace cyrevision {
 std::string text(const Json& object,const char* key,const std::string& fallback){auto value=object.find(key);return value!=object.end() && value->is_string()?value->get<std::string>():fallback;}
@@ -121,6 +123,17 @@ void Workspace::sidebar(){
     }cyui::endSidebar();
 }
 void Workspace::defaultLayout(ImGuiID id){ImGui::DockBuilderRemoveNode(id);ImGui::DockBuilderAddNode(id,ImGuiDockNodeFlags_DockSpace);ImGui::DockBuilderSetNodeSize(id,ImGui::GetMainViewport()->WorkSize);ImGuiID centre=id;if(showOperations_){auto bottom=ImGui::DockBuilderSplitNode(centre,ImGuiDir_Down,.15f,nullptr,&centre);ImGui::DockBuilderDockWindow("Operations",bottom);}ImGui::DockBuilderDockWindow("Workspace",centre);ImGui::DockBuilderFinish(id);layoutChecked_=true;resetLayout_=false;}
+bool Workspace::updaterWindowRunning() const {
+    if(!updaterProcessId_)return false;
+    if(updaterLauncher_ && WaitForSingleObject(updaterLauncher_.get(),0)==WAIT_TIMEOUT)return true;
+    HANDLE snapshot=CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS,0);if(snapshot==INVALID_HANDLE_VALUE)return false;
+    PROCESSENTRY32W entry{};entry.dwSize=sizeof(entry);std::vector<std::pair<DWORD,DWORD>> parents;
+    if(Process32FirstW(snapshot,&entry))do{if(_wcsicmp(entry.szExeFile,L"cyinstall-ui.exe")==0)parents.emplace_back(entry.th32ProcessID,entry.th32ParentProcessID);}while(Process32NextW(snapshot,&entry));
+    CloseHandle(snapshot);std::set<DWORD> family{updaterProcessId_};bool changed;
+    do{changed=false;for(const auto& [id,parent]:parents)if(family.count(parent))changed|=family.insert(id).second;}while(changed);
+    for(const auto& [id,_]:parents)if(id!=updaterProcessId_ && family.count(id))return true;
+    return false;
+}
 void Workspace::tick(bool background){
     for(auto& response:client_.take()){
         auto id=response.value("id",0ULL);auto found=pending_.find(id);auto command=found==pending_.end()?"":found->second;if(found!=pending_.end())pending_.erase(found);pendingRequests_.erase(id);
@@ -130,6 +143,32 @@ void Workspace::tick(bool background){
         if(!response.value("ok",false)){error_=text(response,"error","Engine request failed.");if(command=="project")openingProject_.clear();if(submitted!=submittedDrafts_.end())submittedDrafts_.erase(submitted);continue;}
         if(submitted!=submittedDrafts_.end()){for(const auto& entry:submitted->second.items()){if(draftValues_.contains(entry.key()) && draftValues_[entry.key()]==entry.value())draftValues_.erase(entry.key());auto draft=edits_.find(entry.key());if(draft!=edits_.end() && draft->second==display(entry.value()))edits_.erase(draft);}submittedDrafts_.erase(submitted);}
         const auto result=response.value("result",Json::object());
+        if(result.contains("cyInstallerWindowPlan")) {
+            const auto& plan=result["cyInstallerWindowPlan"];
+            if(updaterWindowRunning())continue;
+            const auto executable=wide(text(plan,"executablePath"));
+            const auto expected=(std::filesystem::path(backend_).parent_path()/L"_cyinstall"/L"cyinstall-ui.exe").lexically_normal();
+            if(plan.value("parentProcessId",0UL)!=GetCurrentProcessId() || _wcsicmp(executable.c_str(),expected.c_str())!=0 || !plan.contains("arguments") || !plan["arguments"].is_array()) {
+                error_="The CyInstaller window launch plan is invalid. Repair the installation.";continue;
+            }
+            auto quote=[](const std::wstring& value){
+                std::wstring out=L"\"";size_t slashes=0;
+                for(wchar_t c:value){if(c==L'\\'){++slashes;continue;}out.append(c==L'"'?slashes*2+1:slashes,L'\\');slashes=0;out+=c;}
+                out.append(slashes*2,L'\\');return out+L"\"";
+            };
+            std::wstring line=quote(executable);
+            bool valid=true;for(const auto& argument:plan["arguments"]){if(!argument.is_string()){valid=false;break;}line+=L" "+quote(wide(argument.get<std::string>()));}
+            if(!valid){error_="Invalid CyInstaller arguments.";continue;}
+            STARTUPINFOW startup{};startup.cb=sizeof(startup);PROCESS_INFORMATION process{};
+            const auto directory=expected.parent_path().wstring();
+            if(CreateProcessW(executable.c_str(),line.data(),nullptr,nullptr,FALSE,CREATE_NEW_PROCESS_GROUP,nullptr,directory.c_str(),&startup,&process)) {
+                updaterProcessId_=process.dwProcessId;CloseHandle(process.hThread);
+                updaterLauncher_=std::shared_ptr<void>(process.hProcess,[](void* handle){CloseHandle(handle);});
+                send({{"command","updates.windowStarted"},{"processId",updaterProcessId_}});
+                if(plan.value("exitForRecovery",false))done_=true;
+            }else error_="CyInstaller could not start. CyRevision remains open.";
+            continue;
+        }
         if(command=="docs.open"){
             auto url=text(result,"url");
             if(!isLocalDocumentationLink(url))error_="Invalid local documentation link.";
@@ -151,12 +190,7 @@ void Workspace::tick(bool background){
                 queuedRefreshes_.clear();if(state_.contains("navigation")){auto& nav=state_["navigation"];workspace_=text(nav,"activeWorkspace","overview");category_=text(nav,"activeCategory","Overview");}openWorkspace_=true;selectTable_=true;
             }
         }else{lastPoll_=0;
-            if(command=="overview.installUpdate" && result.contains("installPlan")){
-                const auto& plan=result["installPlan"];auto executable=wide(text(plan,"executablePath"));auto arguments=wide(text(plan,"arguments"));
-                if(plan.value("parentProcessId",0UL)!=GetCurrentProcessId() || executable.empty() || arguments.empty()){error_="The update launch plan is no longer valid.";continue;}
-                std::wstring line=L"\""+executable+L"\" "+arguments;STARTUPINFOW startup{};startup.cb=sizeof(startup);startup.dwFlags=STARTF_USESHOWWINDOW;startup.wShowWindow=SW_HIDE;PROCESS_INFORMATION process{};
-                if(CreateProcessW(executable.c_str(),line.data(),nullptr,nullptr,FALSE,CREATE_NO_WINDOW,nullptr,nullptr,&startup,&process)){CloseHandle(process.hThread);CloseHandle(process.hProcess);done_=true;}else error_="The update helper could not start. CyRevision remains open.";
-            }
+
         }
     }
     if(!queuedProject_.empty() && !requestClose && canSwitchProject()){

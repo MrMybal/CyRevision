@@ -39,9 +39,9 @@ public sealed class ApplicationLogService : IDisposable
     private readonly StreamWriter _writer;
     private bool _disposed;
 
-    public ApplicationLogService(string dataDirectory)
+    public ApplicationLogService(string dataDirectory, string? logsDirectory = null)
     {
-        LogDirectory = Path.Combine(dataDirectory, "logs");
+        LogDirectory = logsDirectory ?? Path.Combine(dataDirectory, "logs");
         Directory.CreateDirectory(LogDirectory);
         CurrentLogPath = Path.Combine(LogDirectory, $"cyrevision-{DateTime.UtcNow:yyyy-MM-dd}.jsonl");
         _writer = new StreamWriter(new FileStream(

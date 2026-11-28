@@ -2,10 +2,11 @@
 id: plugin-api
 title: Plugin and app API
 description: Create project-scoped extensions with explicit file permissions and honest isolation boundaries.
-section: Extensions
-parent: plugins
+section: Developers / Public API
 order: 43
 revision: 2
+previous:
+next: plugin-contracts-api
 ---
 
 ## Project activation {#project-activation}

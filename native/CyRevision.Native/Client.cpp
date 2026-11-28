@@ -52,7 +52,7 @@ Client::Client(const std::wstring& backend,const std::vector<std::wstring>& argu
     startup.dwFlags=STARTF_USESTDHANDLES;
     startup.hStdInput=childInput; startup.hStdOutput=childOutput; startup.hStdError=childErrors;
     PROCESS_INFORMATION information{};
-    std::wstring command=quote(backend)+L" --native-backend";
+    std::wstring command=quote(backend)+L" --native-backend --frontend-pid "+std::to_wstring(GetCurrentProcessId());
     for(const auto& argument:arguments) command+=L" "+quote(argument);
     auto directory=std::filesystem::path(backend).parent_path().wstring();
     if(!CreateProcessW(backend.c_str(),command.data(),nullptr,nullptr,TRUE,CREATE_NO_WINDOW|CREATE_SUSPENDED,

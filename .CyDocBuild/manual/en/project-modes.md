@@ -6,6 +6,8 @@ section: Get started
 parent: getting-started
 order: 2
 revision: 2
+previous: navigation
+next: git-repository
 ---
 
 ## Location {#location}

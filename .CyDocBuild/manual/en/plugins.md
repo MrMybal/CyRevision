@@ -5,6 +5,8 @@ description: Enable providers explicitly and keep project tools independent.
 section: Extensions
 order: 36
 revision: 2
+previous:
+next: unreal-plugin
 ---
 
 ## Locate and enable {#locate-and-enable}

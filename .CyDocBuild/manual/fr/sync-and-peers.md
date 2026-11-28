@@ -5,6 +5,8 @@ description: Utiliser une instance Syncthing isolée et échanger des données G
 section: Parcours / Collaboration
 order: 26
 sourceRevision: 2
+previous:
+next: members-security
 ---
 
 ## Syncthing isolé {#isolated-syncthing}

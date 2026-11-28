@@ -2,6 +2,7 @@
 import argparse
 import http.server
 import json
+import os
 from pathlib import Path
 import subprocess
 import tempfile
@@ -52,7 +53,7 @@ class Mcp:
         return result
 
 
-def run(app, cli):
+def run(app, cli, probe, hub=None):
     count = 0
     def check(condition, label):
         nonlocal count
@@ -98,6 +99,34 @@ def run(app, cli):
             result = subprocess.run([str(cli), *args], capture_output=True, text=True, encoding="utf-8", timeout=30)
             assert result.returncode == code, (result.returncode, result.stderr)
             return json.loads(result.stdout)
+        def discovery(descriptor, protected):
+            url = descriptor["url"]
+            with urllib.request.urlopen(url + "/.well-known/cymcp", timeout=5) as response:
+                raw = response.read().decode()
+                metadata = json.loads(raw)
+                check(response.headers.get("Cache-Control") == "no-store", "public MCP identity is never cached")
+            check(metadata == dict(protocol="mcp", path="/mcp", name="CyRevision", version="0.7.5", requiresToken=protected),
+                  "public MCP advertisement matches the active profile without exposing tools or secrets")
+            check(not descriptor["token"] or descriptor["token"] not in raw, "public advertisement excludes the private token")
+            result = subprocess.run([str(probe), url + "/mcp"], capture_output=True, text=True, timeout=10, check=True)
+            found = json.loads(result.stdout)
+            check(found["name"] == "CyRevision" and found["version"] == "0.7.5" and (not protected or found["advertised"]) and
+                  found["status"] == ("authentication_required" if protected else "active"),
+                  "source-built probe_local_mcp identifies CyRevision and its authentication state")
+        def hub_discovery(descriptor, protected):
+            if hub is None: return
+            environment = dict(os.environ)
+            for name in ("USERPROFILE", "APPDATA", "LOCALAPPDATA", "HOME", "XDG_CONFIG_HOME"):
+                folder = root / ("hub-" + name); folder.mkdir(exist_ok=True)
+                environment[name] = str(folder)
+            environment.pop("CYMCP_HUB_CONFIG", None)
+            result = subprocess.run([str(hub), "--list", "--workspace", str(repo)], env=environment,
+                                    capture_output=True, text=True, encoding="utf-8", timeout=45, check=True)
+            inventory = json.loads(result.stdout)
+            server = next((item for item in inventory["servers"] if item.get("connection", {}).get("url") == descriptor["url"] + "/mcp"), None)
+            check(server is not None and server["name"] == "CyRevision" and server["source"] == "Local TCP" and
+                  server["status"] == ("authentication_required" if protected else "verified"),
+                  "CyMCPHub port scan detects the real CyRevision endpoint without configuration or token")
         try:
             wait_ready(); request("invoke", action="AddExistingRepositoryAsync", parameters=dict(path=str(repo)))
             project = wait_ready()["projectId"]
@@ -108,7 +137,17 @@ def run(app, cli):
                 request("invoke", action="EnableSelectedPluginAsync"); wait_ready()
             check(value("AiSdkLocalAccessProfile") == "Free", "unchosen desktop profile defaults to Free")
             descriptor = start(); check(not descriptor["token"] and descriptor["url"].startswith("http://127.0.0.1:"), "Free uses tokenless IPv4 loopback")
-            mcp = Mcp(value("AiSdkMcpUrl")); mcp.initialize()
+            discovery(descriptor, False); hub_discovery(descriptor, False)
+            mcp = Mcp(value("AiSdkMcpUrl")); initialized = mcp.initialize()
+            check(initialized["result"]["serverInfo"] == dict(name="CyRevision", version="0.7.5"), "advertised identity matches MCP server identity")
+            sdk_request = urllib.request.Request(mcp.url, data=b'{"method":"describe"}', headers={"Content-Type": "application/json"})
+            try: urllib.request.urlopen(sdk_request, timeout=5); rejected = False
+            except urllib.error.HTTPError as error: rejected = error.code == 400
+            check(rejected, "separate /mcp handler rejects SDK/CLI envelopes")
+            for headers in ({"Origin": "https://untrusted.invalid"}, {"Host": "untrusted.invalid"}):
+                try: urllib.request.urlopen(urllib.request.Request(descriptor["url"] + "/.well-known/cymcp", headers=headers), timeout=5); rejected = False
+                except urllib.error.HTTPError as error: rejected = error.code == 403
+                check(rejected, "public advertisement retains HTTP Origin and Host protections")
             check(payload(mcp.tool("file.read", dict(path="notes.txt")))["value"]["text"].strip() == "access fixture", "actual desktop MCP read by URL alone")
             arguments = dict(path="free.txt", text="written without approval\n", expectedSha256="missing")
             result = mcp.tool("file.write", arguments)
@@ -137,6 +176,7 @@ def run(app, cli):
             result = mcp.call("tools/call", dict(name="cy_resources_read", arguments=dict(uri=mcp.last_resource)))
             check("error" in result or result.get("result", {}).get("isError"), "profile revocation also blocks retained Free resources")
             descriptor = start(); secure = Mcp(descriptor["url"] + "/mcp")
+            discovery(descriptor, True); hub_discovery(descriptor, True)
             try: secure.initialize(); denied = False
             except urllib.error.HTTPError as error: denied = error.code == 401
             check(denied and bool(descriptor["token"]), "Protected requires a token on actual desktop MCP")
@@ -150,9 +190,11 @@ def run(app, cli):
             request("invoke", action="RestartAiSdkAsync")
             check(value("AiSdkLocalAccessProfile") == "Protected", "explicit profile survives runtime restart")
             descriptor = start("LocalControlled"); controlled = Mcp(descriptor["url"] + "/mcp"); controlled.initialize()
+            discovery(descriptor, False)
             result = controlled.tool("file.write", dict(path="controlled-denied.txt", text="x", expectedSha256="missing"))
             check(not descriptor["token"] and ("error" in result or result.get("result", {}).get("isError")), "Local controlled has no token but retains operation grants")
             descriptor = start("TokenOnly"); token_only = Mcp(descriptor["url"] + "/mcp", descriptor["token"]); token_only.initialize()
+            discovery(descriptor, True)
             token_only.tool("file.write", dict(path="token-only.txt", text="token fixture", expectedSha256="missing"))
             check((repo / "token-only.txt").read_text() == "token fixture" and not value("AiSdkHasApproval"), "Token only permits writes without additional confirmation")
             try: Mcp(token_only.url).initialize(); denied = False
@@ -181,4 +223,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--app", type=Path, default=ROOT / "artifacts/cymcp-access/CyRevision.Desktop.exe")
     parser.add_argument("--cli", type=Path, default=ROOT / "artifacts/cymcp-access/Cli/CyRevision.Cli.exe")
-    args = parser.parse_args(); run(args.app.resolve(), args.cli.resolve())
+    parser.add_argument("--probe", type=Path, default=ROOT / "artifacts/cymcp-build/win-x64/Release/CyRevision.McpProbe.exe")
+    parser.add_argument("--hub", type=Path, help="Optional CyMCPHubMcp executable for a real local port scan")
+    args = parser.parse_args(); run(args.app.resolve(), args.cli.resolve(), args.probe.resolve(), args.hub.resolve() if args.hub else None)

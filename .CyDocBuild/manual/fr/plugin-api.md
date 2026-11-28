@@ -2,10 +2,11 @@
 id: plugin-api
 title: API des plugins et applications
 description: Créer des extensions limitées au projet avec des permissions de fichiers explicites et une isolation clairement définie.
-section: Extensions
-parent: plugins
+section: Développeurs / API publique
 order: 43
 sourceRevision: 2
+previous:
+next: plugin-contracts-api
 ---
 
 ## Activation par projet {#project-activation}

@@ -36,6 +36,21 @@ public sealed class NativeBackendHost
         _model.PropertyChanged+=ModelChanged;
     }
 
+    public static int ResolveFrontendProcessId(string[]? args)
+    {
+        int index = args is null ? -1 : Array.IndexOf(args, "--frontend-pid");
+        if (!IsRequested(args) || index < 0) return Environment.ProcessId;
+        if (index + 1 >= args!.Length || !int.TryParse(args[index + 1], out var pid) || pid <= 0)
+            throw new ArgumentException("Invalid native frontend process.");
+        using var parent = System.Diagnostics.Process.GetProcessById(pid);
+        string? owner = parent.MainModule?.FileName;
+        bool managed = Directory.Exists(Path.Combine(AppContext.BaseDirectory, "_cyinstall"));
+        if (!string.Equals(Path.GetFileName(owner), "CyRevision.Native.exe", StringComparison.OrdinalIgnoreCase) ||
+            (managed && !string.Equals(owner, Path.Combine(AppContext.BaseDirectory, "CyRevision.Native.exe"), StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidOperationException("The native frontend is not part of this installation.");
+        return pid;
+    }
+
     public static bool IsRequested(string[]? args) => args?.Contains("--native-backend",StringComparer.Ordinal) == true;
     public static bool IsIsolatedProfile(string[]? args) => IsRequested(args) && args?.Contains("--profile-dir",StringComparer.Ordinal)==true;
 
@@ -64,6 +79,11 @@ public sealed class NativeBackendHost
         try
         {
             await _model.InitializeAsync();
+            if (_model.StartupRecoveryPlan is {} recovery)
+            {
+                await SendAsync(new { id = 0, ok = true, result = new { cyInstallerWindowPlan = recovery } });
+                return;
+            }
             _adapter.MarkInitialized();
             ConfigureMonitor();
         }

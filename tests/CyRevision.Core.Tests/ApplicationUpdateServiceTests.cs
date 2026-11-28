@@ -1,179 +1,68 @@
-using System.Net;
-using System.Runtime.InteropServices;
-using System.Security.Cryptography;
-using System.Text;
+using System.Text.Json;
 using CyRevision.Core.Updates;
 
 namespace CyRevision.Core.Tests;
 
-public sealed class ApplicationUpdateServiceTests
+public sealed class ApplicationUpdateServiceTests : IDisposable
 {
-    [Fact]
-    public void ReleaseVersion_OrdersStableAndPrereleaseVersions()
+    private readonly string _root = Path.Combine(Path.GetTempPath(), "CyRevision Installer Tests", Guid.NewGuid().ToString("N"));
+    private sealed class Engine : ICyInstallerProcess
     {
-        ReleaseVersion current = ReleaseVersion.Parse("v0.1.3");
-        ReleaseVersion newer = ReleaseVersion.Parse("0.2.0");
-        ReleaseVersion preview = ReleaseVersion.Parse("0.2.0-beta.2");
-
-        Assert.True(newer.CompareTo(current) > 0);
-        Assert.True(preview.CompareTo(current) > 0);
-        Assert.True(newer.CompareTo(preview) > 0);
-        Assert.Equal("0.1.3", current.ToString());
+        public List<string[]> Calls { get; } = [];
+        public int Code { get; set; } = 100;
+        public string Status { get; set; } = "update_available";
+        public Task<CyInstallerResult> RunAsync(string executable, IReadOnlyList<string> args, CancellationToken token)
+        {
+            Assert.Contains("_cyinstall", executable); Calls.Add(args.ToArray());
+            return Task.FromResult(new CyInstallerResult(Code, JsonSerializer.SerializeToElement(new {
+                type = "result", code = Code, status = Status, latest_version = "0.1.38", message = "Engine result",
+                severity = "critical", mandatory = true, changelog = new[] { new { notes = "Signed notes" } } })));
+        }
     }
-
+    private void Managed(string id = ApplicationUpdateService.AppId)
+    {
+        var folder = Path.Combine(_root, "_cyinstall"); Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Combine(folder, OperatingSystem.IsWindows() ? "cyinstall.exe" : "cyinstall"), "test");
+        File.WriteAllText(Path.Combine(folder, OperatingSystem.IsWindows() ? "cyinstall-ui.exe" : "cyinstall-ui"), "test");
+        File.WriteAllText(Path.Combine(folder, "app-install.json"), JsonSerializer.Serialize(new { app_id = id }));
+    }
     [Theory]
-    [InlineData(UpdatePlatform.Windows, Architecture.X64, "CyRevision-Setup-0.2.0-win-x64.exe")]
-    [InlineData(UpdatePlatform.Linux, Architecture.X64, "CyRevision-0.2.0-linux-x64.deb")]
-    [InlineData(UpdatePlatform.Linux, Architecture.Arm64, "CyRevision-0.2.0-linux-arm64.deb")]
-    [InlineData(UpdatePlatform.MacOs, Architecture.Arm64, "CyRevision-0.2.0-osx-arm64.dmg")]
-    public void SelectPackage_PrefersNativeInstaller(
-        UpdatePlatform platform,
-        Architecture architecture,
-        string expectedName)
+    [InlineData(0, false)] [InlineData(100, true)] [InlineData(102, true)]
+    public async Task EngineAloneDecidesAvailabilityAndSeverity(int code, bool available)
     {
-        ReleaseAsset[] assets = CreateAssets(
-            "CyRevision-Setup-0.2.0-win-x64.exe",
-            "CyRevision-0.2.0-win-x64-portable.zip",
-            "CyRevision-0.2.0-linux-x64.deb",
-            "CyRevision-0.2.0-linux-x64-portable.tar.gz",
-            "CyRevision-0.2.0-linux-arm64.deb",
-            "CyRevision-0.2.0-osx-arm64.dmg",
-            "CyRevision-0.2.0-osx-arm64-portable.zip",
-            "SHA256SUMS.txt");
-
-        ReleaseAsset? selected = ApplicationUpdateService.SelectPackage(assets, platform, architecture);
-
-        Assert.NotNull(selected);
-        Assert.Equal(expectedName, selected.Name);
+        Managed(); var engine = new Engine { Code = code };
+        using var service = new ApplicationUpdateService(_root, ReleaseVersion.Parse("0.1.37"), engine);
+        var update = await service.CheckAsync(automatic: true);
+        Assert.Equal(available, update.IsUpdateAvailable); Assert.True(update.Mandatory);
+        Assert.Equal("critical", update.Severity); Assert.Equal("Signed notes", update.ReleaseNotes);
+        Assert.Equal(new[] { "--json", "check", "--auto" }, engine.Calls.Single());
+        await service.CheckAsync(); Assert.Equal(new[] { "--json", "check" }, engine.Calls.Last());
     }
-
     [Fact]
-    public async Task CheckAsync_UsesOnlyLatestPublishedReleaseResponse()
+    public async Task ErrorsRemainErrorsInsteadOfUpToDate()
     {
-        const string response = """
-            {
-              "tag_name": "v0.2.0",
-              "draft": false,
-              "prerelease": false,
-              "html_url": "https://github.com/MrMybal/CyRevision/releases/tag/v0.2.0",
-              "published_at": "2026-08-10T12:00:00Z",
-              "body": "Release notes",
-              "assets": [
-                {
-                  "name": "CyRevision-Setup-0.2.0-win-x64.exe",
-                  "browser_download_url": "https://github.com/MrMybal/CyRevision/releases/download/v0.2.0/CyRevision-Setup-0.2.0-win-x64.exe",
-                  "size": 1234
-                },
-                {
-                  "name": "SHA256SUMS.txt",
-                  "browser_download_url": "https://github.com/MrMybal/CyRevision/releases/download/v0.2.0/SHA256SUMS.txt",
-                  "size": 200
-                }
-              ]
-            }
-            """;
-        RecordingHandler handler = new(_ => JsonResponse(response));
-        using HttpClient client = new(handler);
-        using ApplicationUpdateService service = new(
-            new Uri("https://github.com/MrMybal/CyRevision"),
-            ReleaseVersion.Parse("0.1.3"),
-            client);
-
-        ApplicationUpdateInfo update = await service.CheckAsync();
-
-        Assert.True(update.IsUpdateAvailable);
-        Assert.Equal("0.2.0", update.LatestVersion.ToString());
-        Assert.EndsWith("/releases/latest", Assert.Single(handler.Requests).AbsoluteUri, StringComparison.Ordinal);
-        Assert.NotNull(update.Checksums);
+        Managed(); var engine = new Engine { Code = 7 };
+        using var service = new ApplicationUpdateService(_root, ReleaseVersion.Parse("0.1.37"), engine);
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => service.CheckAsync());
+        Assert.Contains("7", error.Message); Assert.Contains("Engine result", error.Message);
     }
-
     [Fact]
-    public async Task CheckAsync_RejectsPrereleaseResponses()
+    public async Task UnmanagedOrWrongIdentityNeverUsesGlobalOrLegacyUpdater()
     {
-        const string response = """
-            {
-              "tag_name": "v0.2.0-beta.1",
-              "draft": false,
-              "prerelease": true,
-              "html_url": "https://github.com/MrMybal/CyRevision/releases/tag/v0.2.0-beta.1",
-              "assets": []
-            }
-            """;
-        RecordingHandler handler = new(_ => JsonResponse(response));
-        using HttpClient client = new(handler);
-        using ApplicationUpdateService service = new(
-            new Uri("https://github.com/MrMybal/CyRevision"),
-            ReleaseVersion.Parse("0.1.3"),
-            client);
-
-        await Assert.ThrowsAsync<InvalidDataException>(() => service.CheckAsync());
+        var engine = new Engine(); using var service = new ApplicationUpdateService(_root, ReleaseVersion.Parse("0.1.37"), engine);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.CheckAsync()); Assert.Empty(engine.Calls);
+        Managed("different.app"); await Assert.ThrowsAsync<InvalidDataException>(() => service.CheckAsync()); Assert.Empty(engine.Calls);
     }
-
-    [Fact]
-    public async Task DownloadAsync_VerifiesPublishedSha256()
+    [Theory]
+    [InlineData(0, false)] [InlineData(103, true)]
+    public async Task StartupRecoveryAndConfirmationAreDelegated(int code, bool recovery)
     {
-        byte[] packageBytes = Encoding.UTF8.GetBytes("signed release payload");
-        string hash = Convert.ToHexString(SHA256.HashData(packageBytes)).ToLowerInvariant();
-        const string packageName = "CyRevision-Setup-0.2.0-win-x64.exe";
-        RecordingHandler handler = new(request => request.RequestUri!.AbsolutePath.EndsWith("SHA256SUMS.txt", StringComparison.Ordinal)
-            ? new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                Content = new StringContent($"{hash}  {packageName}\n")
-            }
-            : new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                Content = new ByteArrayContent(packageBytes)
-            });
-        using HttpClient client = new(handler);
-        using ApplicationUpdateService service = new(
-            new Uri("https://github.com/MrMybal/CyRevision"),
-            ReleaseVersion.Parse("0.1.3"),
-            client);
-        ApplicationUpdateInfo update = new(
-            ReleaseVersion.Parse("0.1.3"),
-            ReleaseVersion.Parse("0.2.0"),
-            new Uri("https://github.com/MrMybal/CyRevision/releases/tag/v0.2.0"),
-            DateTimeOffset.UtcNow,
-            string.Empty,
-            new ReleaseAsset(packageName, new Uri($"https://github.com/download/{packageName}"), packageBytes.Length),
-            new ReleaseAsset("SHA256SUMS.txt", new Uri("https://github.com/download/SHA256SUMS.txt"), 100));
-        string root = Path.Combine(Path.GetTempPath(), "CyRevisionTests", Guid.NewGuid().ToString("N"));
-
-        try
-        {
-            string path = await service.DownloadAsync(update, root);
-
-            Assert.Equal(packageBytes, await File.ReadAllBytesAsync(path));
-            Assert.False(File.Exists(path + ".download"));
-        }
-        finally
-        {
-            if (Directory.Exists(root))
-            {
-                Directory.Delete(root, recursive: true);
-            }
-        }
+        Managed(); var engine = new Engine { Code = code };
+        using var service = new ApplicationUpdateService(_root, ReleaseVersion.Parse("0.1.37"), engine, ownerProcessId: 123);
+        var plan = await service.StartupAsync(); Assert.Equal(recovery, plan is not null);
+        if (recovery) { Assert.True(plan!.ExitForRecovery); Assert.Contains("123", plan.Arguments); }
+        engine.Code = 0; await service.ConfirmAsync(); Assert.Equal(recovery ? 1 : 2, engine.Calls.Count);
+        Assert.Equal(new[] { "--json", "startup" }, engine.Calls[0]);
     }
-
-    private static ReleaseAsset[] CreateAssets(params string[] names) => names
-        .Select(name => new ReleaseAsset(name, new Uri($"https://github.com/download/{name}"), 1))
-        .ToArray();
-
-    private static HttpResponseMessage JsonResponse(string json) => new(HttpStatusCode.OK)
-    {
-        Content = new StringContent(json, Encoding.UTF8, "application/json")
-    };
-
-    private sealed class RecordingHandler(Func<HttpRequestMessage, HttpResponseMessage> responseFactory) : HttpMessageHandler
-    {
-        public List<Uri> Requests { get; } = [];
-
-        protected override Task<HttpResponseMessage> SendAsync(
-            HttpRequestMessage request,
-            CancellationToken cancellationToken)
-        {
-            Requests.Add(request.RequestUri!);
-            return Task.FromResult(responseFactory(request));
-        }
-    }
+    public void Dispose() { if (Directory.Exists(_root)) Directory.Delete(_root, true); }
 }

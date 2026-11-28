@@ -1,3 +1,4 @@
+; Legacy Inno Setup definition: transition reference only. Current releases use CyInstaller.
 #ifndef AppVersion
   #define AppVersion "0.1.15"
 #endif

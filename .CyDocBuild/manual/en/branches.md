@@ -6,6 +6,8 @@ section: Workflows / Git
 parent: git-workflow
 order: 9
 revision: 2
+previous: git-workflow
+next: git-history
 ---
 
 ## Inspect versus switch {#inspect-versus-switch}

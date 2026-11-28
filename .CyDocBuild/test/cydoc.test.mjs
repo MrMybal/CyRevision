@@ -9,6 +9,7 @@ import {createDocumentation,createLink,parseLink,hasAnchor} from 'cydoc';
 import {mountViewer} from 'cydoc/viewer';
 import imageModule from 'cydoc/modules/image';
 import galleryModule from 'cydoc/modules/gallery';
+import graphModule from 'cydoc/modules/graph';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
 const output=path.join(root,'Documentation'),resources=path.join(output,'DocData');
 const data=JSON.parse(await fs.readFile(path.join(resources,'manifest.json'),'utf8')),docs=createDocumentation(data);
@@ -50,19 +51,63 @@ test('links, sections, media and legacy aliases all resolve',()=>{
     'file:///Example%20App/Documentation/Documentation.html#/fr/git-history/file-history-including-lfs?media=history-v2');
 });
 
-test('distribution has the complete local reader, logo and only image/gallery modules',async()=>{
+test('distribution has the complete local reader, logo and only the selected media modules',async()=>{
   assert.deepEqual((await fs.readdir(output)).sort(),['DocAI.md','DocData','Documentation.html']);
   for(const page of data.pages)for(const asset of page.assets||[]){
     assert.match(asset,/^assets\//);assert.ok(!asset.includes('..'));
     assert.ok((await fs.stat(path.join(resources,decodeURIComponent(asset)))).isFile());
   }
   assert.equal(data.logo,'assets/cyrevision-logo.png');assert.ok((await fs.stat(path.join(resources,data.logo))).isFile());
-  assert.deepEqual((await fs.readdir(resources)).filter(name=>/^media-.*\.js$/.test(name)).sort(),['media-gallery.js','media-image.js']);
+  assert.deepEqual((await fs.readdir(resources)).filter(name=>/^media-.*\.js$/.test(name)).sort(),['media-gallery.js','media-graph.js','media-image.js']);
   assert.ok(!await fs.stat(path.join(root,'.CyDocBuild/node_modules/three')).catch(()=>null));
   const html=await fs.readFile(path.join(output,'Documentation.html'),'utf8');
   assert.deepEqual([...html.matchAll(/<script[^>]+src="([^"]+)"/g)].map(match=>match[1]),['DocData/data.js','DocData/viewer.js']);
   assert.match(html,/<html lang="en">/);assert.ok(!html.includes('type="module"'));assert.ok(html.includes("connect-src 'none'"));
   assert.ok((await fs.readFile(path.join(resources,'CyDoc-LICENSE.txt'),'utf8')).includes('MIT'));
+});
+
+test('task paths are bilingual and illustrated explanations stay searchable as guides',()=>{
+  for(const page of docs.pages('en')){
+    const fr=docs.resolve(page.id,'fr').page;
+    assert.equal(page.previous,fr.previous,page.id);
+    assert.equal(page.next,fr.next,page.id);
+  }
+  assert.equal(docs.resolve('getting-started','en').page.previous,'');
+  assert.equal(docs.resolve('getting-started','en').page.next,'navigation');
+  assert.equal(docs.resolve('git-repository','en').page.next,'git-workflow');
+  assert.equal(docs.resolve('plugin-api','en').page.parent,undefined);
+  for(const locale of ['en','fr'])for(const id of ['getting-started','git-workflow','git-graphs','backups'])
+    assert.equal(docs.resolve(id,locale).page.kind,'guide');
+  const results=docs.search('cyrevision-partial','en',10,{kind:'guide'});
+  assert.ok(results.some(result=>result.page.id==='troubleshooting' && result.anchor==='partial-lfs-files'));
+});
+
+test('DOM fixture: the authored graph scrolls in reading mode and exposes translated relationships',async t=>{
+  const {window,host}=fixture(t),controller=new window.AbortController();
+  const source=await fs.readFile(path.join(root,'.CyDocBuild/manual/fr/git-graphs.md'),'utf8');
+  const config=JSON.parse(source.match(/[\x60]{3}graph\s+([\s\S]*?)[\x60]{3}/)[1]);
+  const cleanup=graphModule.mount(host,config,{locale:'fr',storageKey:'graph-unit',signal:controller.signal});
+  const stage=host.querySelector('.media-stage');
+  const scroll=new window.WheelEvent('wheel',{deltaY:120,cancelable:true,bubbles:true});stage.dispatchEvent(scroll);
+  assert.equal(scroll.defaultPrevented,false);assert.ok(!host.classList.contains('is-exploring'));
+  host.querySelector('[data-graph=explore]').click();assert.ok(host.classList.contains('is-exploring'));
+  const zoom=new window.WheelEvent('wheel',{deltaY:120,cancelable:true,bubbles:true});stage.dispatchEvent(zoom);assert.ok(zoom.defaultPrevented);
+  stage.dispatchEvent(new window.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));assert.ok(!host.classList.contains('is-exploring'));
+  const text=host.querySelector('.graph-text-view');text.open=true;text.dispatchEvent(new window.Event('toggle'));
+  assert.match(text.textContent,/B · travail de fonctionnalité/);assert.match(text.textContent,/M · commit de fusion/);
+  assert.equal(host.querySelectorAll('.graph-node').length,4);
+  cleanup?.();controller.abort();
+});
+
+test('DOM fixture: compiled diagram enlargement restores SVG identity and focus',t=>{
+  const {window,host}=fixture(t),route={hash:'#/en/git-workflow',href:'file:///Example/Documentation.html#/en/git-workflow'};
+  Object.defineProperty(globalThis,'location',{configurable:true,value:route});
+  const viewer=mountViewer(host,data,{homePage:'getting-started'});
+  const figure=host.querySelector('article .diagram'),svg=figure.querySelector('svg'),button=figure.querySelector('.diagram-expand');
+  assert.ok(figure.querySelector('.diagram-description'));
+  button.click();const dialog=host.querySelector('.diagram-dialog');assert.ok(dialog.open);assert.equal(dialog.querySelector('svg'),svg);
+  dialog.dispatchEvent(new window.Event('cancel',{cancelable:true}));assert.ok(!dialog.open);assert.equal(figure.querySelector('svg'),svg);assert.equal(window.document.activeElement,button);
+  viewer.destroy();
 });
 
 test('reports, AI guidance and implementation listings are outside human navigation/search',async()=>{

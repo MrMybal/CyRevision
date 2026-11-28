@@ -6,6 +6,8 @@ section: Workflows / Collaboration
 parent: sync-and-peers
 order: 30
 revision: 2
+previous: sync-and-peers
+next: sync-conflicts
 ---
 
 ## Location {#location}

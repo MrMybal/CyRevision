@@ -39,6 +39,7 @@ public partial class App : Application
     private DesktopBehaviorPreferences _desktopPreferences = DesktopBehaviorPreferences.Default;
     private ApplicationPreferences _applicationPreferences = ApplicationPreferences.Default;
     private ApplicationLogService? _applicationLogService;
+    private System.Runtime.InteropServices.PosixSignalRegistration? _terminationSignal;
     private bool _explicitExit;
     private bool _exitConfirmationActive;
     private bool _shutdownStarted;
@@ -68,6 +69,8 @@ public partial class App : Application
             ApplicationPaths defaultPaths = NativeBackendHost.ResolvePaths(desktop.Args);
             _applicationPreferencesStore = new ApplicationPreferencesStore(defaultPaths.ConfigurationDirectory);
             _applicationPreferences = _applicationPreferencesStore.Load();
+            if (defaultPaths.IsPortable)
+                _applicationPreferences = _applicationPreferences with { CacheDirectory = "", PendingCacheMoveSource = "" };
             string pendingCacheMove = _applicationPreferences.PendingCacheMoveSource;
             _applicationPreferences = ApplicationCacheService.CompletePendingMove(
                 _applicationPreferences,
@@ -87,7 +90,7 @@ public partial class App : Application
                     defaultPaths.CacheDirectory)
             };
             InterfaceThemeService.Apply(_applicationPreferences.ThemePreset);
-            ApplicationLogService applicationLog = new(paths.DataDirectory);
+            ApplicationLogService applicationLog = new(paths.DataDirectory, paths.LogsDirectory);
             _applicationLogService = applicationLog;
             AppDomain.CurrentDomain.UnhandledException += OnUnhandledException;
             TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
@@ -113,8 +116,10 @@ public partial class App : Application
             OfflineDocumentationService documentation = new(
                 Path.Combine(AppContext.BaseDirectory, "Documentation"));
             ApplicationUpdateService updates = new(
-                new Uri("https://github.com/MrMybal/CyRevision"),
-                ApplicationUpdateService.ReadCurrentVersion(typeof(App).Assembly));
+                AppContext.BaseDirectory,
+                ApplicationUpdateService.ReadCurrentVersion(typeof(App).Assembly),
+                ownerProcessId: NativeBackendHost.ResolveFrontendProcessId(desktop.Args),
+                automaticChecksEnabled: desktop.Args?.Contains("--disable-update-check", StringComparer.Ordinal) != true);
             CyRevisionPluginManager pluginManager = new(
                 AppContext.BaseDirectory,
                 paths.ConfigurationDirectory,
@@ -162,6 +167,8 @@ public partial class App : Application
                 lfsManagementProfiles, lfsStorageManager, remoteBuildConnections, remoteBuildSnapshots,
                 localization, documentation, updates, discordStore, discordAgent, discordConnections,
                 pluginManager, new CodeWorkspaceService(), pullRequests, ciWorkflows, applicationLog, repositoryConsole, initialProjectPath);
+            if (desktop.Args is {} launchArgs && Array.IndexOf(launchArgs, "--cy-updated-from") is int from && from >= 0 && from + 1 < launchArgs.Length)
+                applicationLog.Information("Application", "CyInstaller relaunched CyRevision with --cy-updated-from " + launchArgs[from + 1]);
             _viewModel = viewModel;
             var automationPreferences=new NativePreferencesActions(viewModel,defaultPaths,paths,_applicationPreferences,_desktopPreferences,SetApplicationPreferencesAsync,SetDesktopBehaviorPreferencesAsync,nativeTraySupported:OperatingSystem.IsWindows());
             viewModel.ConfigureAutomationPreferences(automationPreferences);
@@ -192,6 +199,13 @@ public partial class App : Application
             mainWindow.ExitRequested += OnExitRequested;
             mainWindow.UpdateInstallRequested += OnUpdateInstallRequested;
             mainWindow.Closing += OnMainWindowClosing;
+            if (OperatingSystem.IsLinux())
+                _terminationSignal = System.Runtime.InteropServices.PosixSignalRegistration.Create(
+                    System.Runtime.InteropServices.PosixSignal.SIGTERM, context =>
+                    {
+                        context.Cancel = true;
+                        Dispatcher.UIThread.Post(RequestExit);
+                    });
             mainWindow.ConfigureDesktopBehavior(
                 _desktopPreferences,
                 ToggleDesktopBehaviorSetting,
@@ -410,7 +424,7 @@ public partial class App : Application
         }
 
         e.Cancel = true;
-        if (_desktopPreferences.CloseToTray && _desktopPreferences.ShowTrayIcon)
+        if (_desktopPreferences.CloseToTray && _desktopPreferences.ShowTrayIcon && !ApplicationUpdateLauncher.IsWindowRunning)
         {
             HideMainWindow();
             return;
@@ -432,17 +446,18 @@ public partial class App : Application
 
         try
         {
-            ApplicationUpdateLauncher.LaunchAfterExit(e.PackagePath, Environment.ProcessId);
+            int updater = ApplicationUpdateLauncher.Launch(e.Plan);
+            _viewModel?.TrackUpdateWindow(updater);
             _applicationLogService?.Information(
                 "Application",
-                "Verified update downloaded. CyRevision will shut down before the external installer starts.");
-            await ShutdownApplicationAsync();
+                "CyInstaller window launched. It owns update verification and application.");
+            if (e.Plan.ExitForRecovery) await ShutdownApplicationAsync();
         }
         catch (Exception exception)
         {
             _applicationLogService?.Error(
                 "Application",
-                "The external update installer could not be scheduled.",
+                "The CyInstaller window could not be opened.",
                 exception);
             if (_mainWindow is not null)
             {
@@ -556,6 +571,7 @@ public partial class App : Application
         }
 
         _shutdownStarted = true;
+        _terminationSignal?.Dispose();
         _explicitExit = true;
         _mainTrayIcon.IsVisible = false;
         if (_mainWindow is not null)
