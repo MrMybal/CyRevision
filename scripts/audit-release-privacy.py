@@ -27,7 +27,9 @@ MAX_MEMBER = 512 * 1024 * 1024
 MAX_TOTAL = 8 * 1024 * 1024 * 1024
 EXTRA_RULES = {
     'home directory': re.compile(rb'(?i)/(?:Users|home)/[a-z0-9_.-]+/'),
-    'personal mailbox': re.compile(rb'(?i)[a-z0-9._%+-]+@(?:gmail|hotmail|outlook|yahoo)\.[a-z]{2,}'),
+    # The unanchored suffix still matches longer local parts. Bounding the
+    # prefix avoids quadratic backtracking across long binary string tables.
+    'personal mailbox': re.compile(rb'(?i)[a-z0-9._%+-]{1,64}@(?:gmail|hotmail|outlook|yahoo)\.[a-z]{2,}'),
     'access token': re.compile(rb'(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|sk-proj-[A-Za-z0-9_-]{30,})'),
     'WireGuard private key': re.compile(rb'(?im)^\s*PrivateKey\s*=\s*[A-Za-z0-9+/]{43}='),
 }
