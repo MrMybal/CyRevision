@@ -33,7 +33,10 @@ def package(version, app, output, engine, source, platform):
         if notice.is_file(): shutil.copyfile(notice, notices / notice.name)
     shutil.copyfile(ROOT / '.cyinstaller/assets/cyrevision.png', app / 'cyrevision.png')
     manifest = ROOT / '.cyinstaller/cyinstaller.json'
-    if json.loads(manifest.read_text(encoding='utf-8'))['signing'] != {'mode':'github'}:
+    manifest_bytes = manifest.read_bytes()
+    if b'\r\n' in manifest_bytes:
+        raise ValueError('The shared manifest must use LF line endings on every platform.')
+    if json.loads(manifest_bytes)['signing'] != {'mode':'github'}:
         raise ValueError('This distribution requires explicit GitHub-only verification.')
     environment = os.environ.copy()
     for name in ('CYINSTALLER_SIGNING_KEY','CYINSTALLER_ROTATE_FROM_KEY'): environment.pop(name, None)

@@ -2,6 +2,8 @@
 
 CyRevision keeps application ID `mrmybal.cyrevision` and its normal installed data paths. The official CyInstaller **0.1.0** release is pinned at commit `410d520f2f7298f61f8046b27d1e7ce0f338a37a`. Windows/Linux archives and individual CLI/UI SHA-256 values are recorded in `.cyinstaller/engine*.lock.json`.
 
+The manifest is shared byte-for-byte by Windows and Linux. Keep UTF-8 with LF line endings on both hosts: SHA-256 checks the exact bytes. Packaging rejects CRLF before generating the archives.
+
 ## Verification policy
 
 The common manifest explicitly selects `"signing": {"mode":"github"}`. Releases trust the configured `MrMybal/CyRevision` repository via HTTPS and verify SHA-256 hashes. This is not an independent publisher signature or Authenticode. There is no private-key parameter, key generation, remote signer or signing workflow. The engine repository may require maintainer access to download build tools; its binaries are included in application distributions. Application online updates require publicly readable release assets; no GitHub token is included in the application.
