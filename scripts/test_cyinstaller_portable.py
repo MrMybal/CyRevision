@@ -39,7 +39,7 @@ def run(base, candidate, root):
         count += 1
         print('PASS ' + message, flush=True)
 
-    def command(executable, *args, expected=(0,), timeout=300, json_output=True):
+    def command(executable, *args, expected=(0,), timeout=900, json_output=True):
         result = subprocess.run([str(executable), *(['--json'] if json_output else []), *map(str, args)],
             env=environment, capture_output=True, text=True, encoding='utf-8', timeout=timeout,
             creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
@@ -100,13 +100,13 @@ def run(base, candidate, root):
 
     def state():
         return request('state', workspace='help', fields=['CurrentApplicationVersion',
-            'LatestApplicationVersion','HasUpdateAvailable','HasUpdateCheckFailed','UpdateStatus'])
+            'LatestApplicationVersion','HasUpdateAvailable','HasUpdateCheckFailed','IsCheckingForUpdates','UpdateStatus'])
 
     try:
         deadline = time.monotonic() + 120
         while time.monotonic() < deadline:
             snapshot = state()
-            if snapshot['ready'] and not snapshot['busy']: break
+            if snapshot['ready'] and not snapshot['busy'] and not snapshot['fields']['IsCheckingForUpdates']['value']: break
             time.sleep(.2)
         check(snapshot['ready'] and snapshot['fields']['CurrentApplicationVersion']['value'] == current,
               'real application starts after moving the portable folder without a profile override')

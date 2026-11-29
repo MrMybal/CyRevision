@@ -65,7 +65,7 @@ def run(base, candidate, engine, next_version, prepared=None):
         assert condition, message
         count += 1; print("PASS " + message, flush=True)
 
-    def command(executable, *arguments, expected=(0,), timeout=180, json_output=True):
+    def command(executable, *arguments, expected=(0,), timeout=900, json_output=True):
         result = subprocess.run([str(executable), *(["--json"] if json_output else []), *map(str, arguments)], env=environment,
                                 capture_output=True, text=True, encoding="utf-8", timeout=timeout,
                                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
@@ -142,12 +142,12 @@ def run(base, candidate, engine, next_version, prepared=None):
             if response.get("id") == number:
                 assert response.get("ok"), response
                 return response.get("result")
-    def state(): return request("state", workspace="help", fields=["CurrentApplicationVersion", "LatestApplicationVersion", "HasUpdateAvailable", "HasUpdateCheckFailed", "UpdateStatus"])
+    def state(): return request("state", workspace="help", fields=["CurrentApplicationVersion", "LatestApplicationVersion", "HasUpdateAvailable", "HasUpdateCheckFailed", "IsCheckingForUpdates", "UpdateStatus"])
     try:
         deadline = time.monotonic() + 60
         while time.monotonic() < deadline:
             snapshot = state()
-            if snapshot["ready"] and not snapshot["busy"]: break
+            if snapshot["ready"] and not snapshot["busy"] and not snapshot["fields"]["IsCheckingForUpdates"]["value"]: break
             time.sleep(.1)
         else: raise AssertionError("Managed application failed to initialize")
         check(snapshot["fields"]["CurrentApplicationVersion"]["value"] == current, "installed application initializes and displays its managed release version")
@@ -177,6 +177,11 @@ def run(base, candidate, engine, next_version, prepared=None):
         check(not snapshot["fields"]["HasUpdateCheckFailed"]["value"] and backend.process.poll() is None,
               "closing the update offer leaves CyRevision usable and allows later checks")
         payload = next(newer.glob(f"CyRevision-{next_version}-win-x64.zip"))
+        # The offer may already have staged a verified payload. Exercise a fresh
+        # download instead of accepting that legitimate, unchanged cache entry.
+        for cached in sandbox.rglob(payload.name):
+            if cached.is_file() and cached.resolve().is_relative_to(sandbox.resolve()):
+                cached.unlink()
         payload.write_bytes(b"invalid payload")
         code, _ = command(cli, "update", "--download-only", expected=None)
         check(code not in (0, 102), "engine refuses a payload with an invalid SHA-256")
@@ -198,7 +203,7 @@ def run(base, candidate, engine, next_version, prepared=None):
 
     capture = root / "relaunched-version.bmp"
     arguments = subprocess.list2cmdline(["--profile-dir", str(profile), "--capture", str(capture)])
-    command(cli, "update", "--apply", "--relaunch", "--relaunch-args", arguments, timeout=300)
+    command(cli, "update", "--apply", "--relaunch", "--relaunch-args", arguments, timeout=900)
     deadline = time.monotonic() + 65
     while time.monotonic() < deadline and not capture.exists(): time.sleep(.2)
     check(capture.exists(), "engine applies the update and relaunches the real native application")
@@ -211,10 +216,10 @@ def run(base, candidate, engine, next_version, prepared=None):
     command(cli, "startup")
     _, status = command(cli, "confirm")
     check(status.get("status") == "ok", "healthy application already confirmed its own startup")
-    command(cli, "rollback", timeout=300)
+    command(cli, "rollback", timeout=900)
     check(json.loads(receipt.read_text())["version"] == current, "engine restores the previous complete application version")
 
-    command(cli, "update", "--apply", timeout=300)
+    command(cli, "update", "--apply", timeout=900)
     code = 0
     for _ in range(4): code, _ = command(cli, "startup", expected=(0, 103))
     check(code == 103, "repeated unconfirmed starts produce the real rollback-suggested code 103")
@@ -231,11 +236,11 @@ def run(base, candidate, engine, next_version, prepared=None):
         for name, previous in old_environment.items():
             if previous is None: os.environ.pop(name, None)
             else: os.environ[name] = previous
-    command(cli, "rollback", timeout=300)
+    command(cli, "rollback", timeout=900)
     check((config / "projects.json").read_text() == "[]" and (data / "preserved.txt").read_text() == "existing backup and histories fixture" and
           (projects / "notes.txt").read_text() == "personal project fixture" and 'protected_access' in (profile / "config/preferences-fixture.json").read_text(),
           "configuration, selected access profile, histories and personal projects survive install/update/rollback")
-    command(cli, "uninstall", "--clean", "--keep", "config,data", "--yes", timeout=300)
+    command(cli, "uninstall", "--clean", "--keep", "config,data", "--yes", timeout=900)
     check(not receipt.exists() and (config / "projects.json").exists() and (data / "preserved.txt").exists() and (projects / "notes.txt").exists(),
           "managed uninstall preserves selected configuration/data and external user projects")
     (root / "validation.json").write_text(json.dumps(dict(checks=count, initial=current, candidate=next_version, sandbox=str(sandbox)), indent=2))

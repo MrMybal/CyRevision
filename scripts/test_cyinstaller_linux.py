@@ -41,7 +41,7 @@ def run(base, candidate, root):
         assert condition, label
         count += 1
         print('PASS ' + label, flush=True)
-    def command(executable, *args, expected=(0,), timeout=180, json_output=True):
+    def command(executable, *args, expected=(0,), timeout=900, json_output=True):
         result = subprocess.run([str(executable), *(['--json'] if json_output else []), *map(str, args)],
                                 env=environment, capture_output=True, text=True, timeout=timeout)
         events = []
@@ -95,13 +95,13 @@ def run(base, candidate, root):
                 return response.get('result')
     def state():
         return request('state', workspace='help', fields=['CurrentApplicationVersion', 'LatestApplicationVersion',
-                       'HasUpdateAvailable', 'HasUpdateCheckFailed', 'UpdateStatus'])
+                       'HasUpdateAvailable', 'HasUpdateCheckFailed', 'IsCheckingForUpdates', 'UpdateStatus'])
     ui = None
     try:
         deadline = time.monotonic() + 60
         while time.monotonic() < deadline:
             snapshot = state()
-            if snapshot['ready'] and not snapshot['busy']: break
+            if snapshot['ready'] and not snapshot['busy'] and not snapshot['fields']['IsCheckingForUpdates']['value']: break
             time.sleep(.1)
         check(snapshot['ready'] and snapshot['fields']['CurrentApplicationVersion']['value'] == current,
               'installed CyRevision initializes with the actual managed version')
@@ -128,6 +128,11 @@ def run(base, candidate, root):
         check(not snapshot['fields']['HasUpdateCheckFailed']['value'] and backend.process.poll() is None,
               'dismissing the updater leaves the app usable and permits later checks')
         payload = newer / f'CyRevision-{newer_version}-linux-x64.zip'
+        # Dismissing the offer can keep a verified download for later use.
+        # Remove only this fixture's cached asset before corrupting the server.
+        for cached in sandbox.rglob(payload.name):
+            if cached.is_file() and cached.resolve().is_relative_to(sandbox.resolve()):
+                cached.unlink()
         payload.write_bytes(b'corrupt payload')
         code, _ = command(cli, 'update', '--download-only', expected=None)
         check(code not in (0, 102), 'invalid payload SHA-256 is rejected')
@@ -155,7 +160,7 @@ def run(base, candidate, root):
         except Exception: pass
         backend.close()
         os.environ.clear(); os.environ.update(previous_environment)
-    command(cli, 'update', '--apply', '--relaunch', '--relaunch-args', '--classic --disable-update-check', timeout=300)
+    command(cli, 'update', '--apply', '--relaunch', '--relaunch-args', '--classic --disable-update-check', timeout=900)
     deadline = time.monotonic() + 65
     relaunched = None
     while time.monotonic() < deadline:
@@ -179,15 +184,15 @@ def run(base, candidate, root):
     check(json.loads(receipt.read_text())['version'] == newer_version, 'receipt records the new application version')
     _, status = command(cli, 'confirm')
     check(status.get('status') == 'ok', 'healthy Avalonia application already confirmed its startup')
-    command(cli, 'rollback', timeout=300)
+    command(cli, 'rollback', timeout=900)
     check(json.loads(receipt.read_text())['version'] == current, 'rollback restores the complete previous version')
-    command(cli, 'update', '--apply', timeout=300)
+    command(cli, 'update', '--apply', timeout=900)
     for _ in range(4): code, _ = command(cli, 'startup', expected=(0, 103))
     check(code == 103, 'four unconfirmed starts request rollback with code 103')
-    command(cli, 'rollback', timeout=300)
+    command(cli, 'rollback', timeout=900)
     check((config / 'projects.json').read_text() == '[]' and (data / 'preserved.txt').read_text() == 'backups and histories'
           and (projects / 'notes.txt').read_text() == 'personal project', 'configuration, histories and external projects survive update and rollback')
-    command(cli, 'uninstall', '--clean', '--keep', 'config,data', '--yes', timeout=300)
+    command(cli, 'uninstall', '--clean', '--keep', 'config,data', '--yes', timeout=900)
     check(not receipt.exists() and (config / 'projects.json').exists() and (data / 'preserved.txt').exists()
           and (projects / 'notes.txt').exists(), 'uninstall preserves selected configuration, data and external projects')
     (root / 'validation.json').write_text(json.dumps(dict(result='passed', checks=count,

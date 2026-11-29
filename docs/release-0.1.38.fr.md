@@ -15,4 +15,6 @@ Utilisez le setup hors ligne de confiance pour le premier passage depuis Inno/l�
 
 V2 native exige Windows et Direct3D 11. Linux cible Ubuntu 24.04 x64 avec Classic ; cette release ne fournit pas d’autres distributions, ARM64 ou paquets macOS. Les parcours Git restent Bêta ; V2, Sync, Backup et plugins restent Alpha. Les paquets Windows n’ont pas de signature Authenticode. Gardez des sauvegardes indépendantes et testez la récupération.
 
-[Téléchargements](https://github.com/MrMybal/CyRevision/releases/tag/v0.1.38) · [English](release-0.1.38.md) · [Guide de mise à jour et migration](cyinstaller-integration.md)
+Les anciens documents SHA-256 sont conservés dans l’[archive des documents de confiance](https://github.com/MrMybal/CyRevision/releases/download/v0.1.38/CyRevision-0.1.38-legacy-trust-documents.zip). Les tags et l’historique des sources restent disponibles.
+
+[Téléchargements](https://github.com/MrMybal/CyRevision/releases/tag/v0.1.38) · [English](https://github.com/MrMybal/CyRevision/blob/v0.1.38/docs/release-0.1.38.md) · [Guide de mise à jour et migration](https://github.com/MrMybal/CyRevision/blob/v0.1.38/docs/cyinstaller-integration.md)

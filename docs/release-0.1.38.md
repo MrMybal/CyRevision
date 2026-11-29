@@ -15,4 +15,6 @@ Use the trusted offline setup for the first migration from Inno/legacy updates, 
 
 Native V2 requires Windows and Direct3D 11. Linux targets Ubuntu 24.04 x64 and uses Classic; other distributions, ARM64 and macOS packages are not supplied by this release. Git workflows remain Beta; V2, Sync, Backup and plugins remain Alpha. Windows packages have no Authenticode signature. Keep independent backups and test recovery.
 
-[Downloads](https://github.com/MrMybal/CyRevision/releases/tag/v0.1.38) · [Français](release-0.1.38.fr.md) · [Update and migration guide](cyinstaller-integration.md)
+Historical checksum documents are preserved in the [trust-document archive](https://github.com/MrMybal/CyRevision/releases/download/v0.1.38/CyRevision-0.1.38-legacy-trust-documents.zip). Git tags and source history remain available.
+
+[Downloads](https://github.com/MrMybal/CyRevision/releases/tag/v0.1.38) · [Français](https://github.com/MrMybal/CyRevision/blob/v0.1.38/docs/release-0.1.38.fr.md) · [Update and migration guide](https://github.com/MrMybal/CyRevision/blob/v0.1.38/docs/cyinstaller-integration.md)
