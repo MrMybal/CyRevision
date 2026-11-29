@@ -1,5 +1,5 @@
 {
-  "inputDigest": "74759ba84601d3003d04434731e478fad5850d80a0a85b7a9cc406d5b92497dd",
+  "inputDigest": "29308f7bd97efed482173720b54ea9510f43cd42d698b52adce952073022f0d3",
   "files": {
     "DocAI.md": "6c7c4250711bc56e65a4e6f129f4f89c30640b80ca516bb824b50dbbbc8dc6bd",
     "DocData/CyDoc-LICENSE.txt": "60aaa0ed2087332acbaee219c088240f5ddda7e7fe393ad5c162b8c617e62bf0",
@@ -61,8 +61,8 @@
     "DocData/assets/vpn.fr.png": "cd17eb3da405a05de6d2a4965c4f2303bf22e26a4888a84ab1848d4198c4c2f9",
     "DocData/assets/vpn.fr.svg": "2b5f2cd66b119ff1d322d7c1cadf253707071d64f66c0f5819d7337fe933b45f",
     "DocData/assets/workspace-v2.png": "b95304c1728a9fffb95842f4600e47b90f9d48e2e7c0cc2211adef1efdc5ff57",
-    "DocData/data.js": "cbd8e355c40d914cc530f4cc1b87cf8167a2c4739220b832a9bbf6b9087e6be2",
-    "DocData/manifest.json": "b3bc9e2d2100925021c168d1c38e920e9bbecc0422313d6ae48349e86779d1f4",
+    "DocData/data.js": "5579d41810f271641d1b69ec18f16c5a0698897b93814210199a8be310037ce4",
+    "DocData/manifest.json": "9ddc896e2707ab83e208a33abb338a929df54c3358dc7fde52263be22aa4e39c",
     "DocData/media-gallery.js": "f91ad56532d805a594413784544602a5227a16adc7f7b6b1389718f5049f15e1",
     "DocData/media-graph.js": "8163a3ce5176cff13c1e7677dc860e6a4a64f4765a9b3e933e9f7e0c5881d202",
     "DocData/media-image.js": "182df084c547df55da727c49fee459ff8f1549b646b4299ab72f2201bb3b615c",

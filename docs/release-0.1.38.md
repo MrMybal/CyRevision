@@ -2,6 +2,8 @@
 
 This release includes Windows x64 and Ubuntu 24.04 Linux x64 builds from the current sources.
 
+The corrected packages keep the same validated 0.1.38 application binaries. New setup destinations end in **CyRevision**, custom folders remain available, and shortcuts/uninstall entries use the product name. Existing installations keep their recorded location; changing it requires a backup and controlled uninstall/reinstall with configuration/data retained. The same-version repack is not an automatic relocation or a newer application update.
+
 - Replace the former update path with the official CyInstaller 0.1.0 release engine, pinned by SHA-256.
 - Use explicit GitHub-only verification: the configured repository, HTTPS and file hashes, with no independent publisher signature.
 - Supply offline and web setups, complete autonomous portable archives and portable update payloads on Windows and Linux, plus a managed Debian package. No publisher APT repository is configured.
@@ -17,4 +19,4 @@ Native V2 requires Windows and Direct3D 11. Linux targets Ubuntu 24.04 x64 and u
 
 Historical checksum documents are preserved in the [trust-document archive](https://github.com/MrMybal/CyRevision/releases/download/v0.1.38/CyRevision-0.1.38-legacy-trust-documents.zip). Git tags and source history remain available.
 
-[Downloads](https://github.com/MrMybal/CyRevision/releases/tag/v0.1.38) · [Français](https://github.com/MrMybal/CyRevision/blob/v0.1.38/docs/release-0.1.38.fr.md) · [Update and migration guide](https://github.com/MrMybal/CyRevision/blob/v0.1.38/docs/cyinstaller-integration.md)
+[Downloads](https://github.com/MrMybal/CyRevision/releases/tag/v0.1.38) · [Français](https://github.com/MrMybal/CyRevision/blob/main/docs/release-0.1.38.fr.md) · [Update and migration guide](https://github.com/MrMybal/CyRevision/blob/main/docs/cyinstaller-integration.md)

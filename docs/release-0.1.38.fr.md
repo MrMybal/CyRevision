@@ -1,5 +1,7 @@
 # CyRevision 0.1.38 Alpha
 
+Les paquets corrigés conservent les binaires applicatifs 0.1.38 validés. Les nouvelles destinations se terminent par **CyRevision**, le choix d’un dossier personnalisé reste disponible, et raccourcis/désinstallation portent le nom du produit. Les installations existantes gardent leur emplacement enregistré ; un changement nécessite sauvegarde et désinstallation/réinstallation contrôlée avec configuration/données conservées. Ce nouveau paquetage de même version ne déplace pas automatiquement l’application et n’est pas une nouvelle mise à jour applicative.
+
 Cette release fournit Windows x64 et Ubuntu 24.04 Linux x64, compilés depuis les sources courantes.
 
 - Remplacer l’ancien parcours de mise à jour par le moteur officiel CyInstaller 0.1.0, épinglé par SHA-256.
@@ -17,4 +19,4 @@ V2 native exige Windows et Direct3D 11. Linux cible Ubuntu 24.04 x64 avec Classi
 
 Les anciens documents SHA-256 sont conservés dans l’[archive des documents de confiance](https://github.com/MrMybal/CyRevision/releases/download/v0.1.38/CyRevision-0.1.38-legacy-trust-documents.zip). Les tags et l’historique des sources restent disponibles.
 
-[Téléchargements](https://github.com/MrMybal/CyRevision/releases/tag/v0.1.38) · [English](https://github.com/MrMybal/CyRevision/blob/v0.1.38/docs/release-0.1.38.md) · [Guide de mise à jour et migration](https://github.com/MrMybal/CyRevision/blob/v0.1.38/docs/cyinstaller-integration.md)
+[Téléchargements](https://github.com/MrMybal/CyRevision/releases/tag/v0.1.38) · [English](https://github.com/MrMybal/CyRevision/blob/main/docs/release-0.1.38.md) · [Guide de mise à jour et migration](https://github.com/MrMybal/CyRevision/blob/main/docs/cyinstaller-integration.md)

@@ -5,7 +5,7 @@ description: Use GitHub-verified installed and portable updates while preserving
 section: Get started
 parent: getting-started
 order: 45
-revision: 4
+revision: 5
 ---
 
 ## Releases only {#releases-only}
@@ -27,7 +27,11 @@ The engine waits for the application and backend before replacing files. CyRevis
 ## First installation or migration {#first-installation}
 Quit the old application and its background services. Back up installed configuration/data outside both program folders: `%APPDATA%/CyRevision` and `%LOCALAPPDATA%/CyRevision` on Windows; the application's existing XDG configuration/data locations on Linux. Keep personal repositories at their existing locations and test restoration before removing anything.
 
-For the first migration from Inno or the legacy updater, use the trusted offline setup in a distinct empty program folder. Existing installed data/settings keep their locations. Start the new copy, inspect projects and preferences, then remove the old program separately while keeping data. An initial setup refuses a nonempty destination.
+New installed copies propose a folder named **CyRevision** in the normal parent location. You may choose another destination with the necessary permissions; Program Files is only the default parent for machine-wide Windows installs. Shortcuts and the uninstall entry use the product name. The Debian package keeps its package-managed location; use the Linux `.run` setup when you need a custom destination.
+
+For the first migration from Inno or the legacy updater, use the trusted offline setup in the normal program folder when it is empty. If that destination is occupied, back up the data and run the verified old uninstaller while retaining configuration/data before starting the new setup. An initial setup refuses a nonempty destination; never add an installer suffix to bypass it. Installed data/settings keep their locations. After setup, inspect projects and preferences before removing your backup.
+
+An existing managed installation keeps its registered location, including an earlier `CyRevision-CyInstaller` folder. Corrected 0.1.38 packages reuse the same application binaries and version: the updater may correctly report “up to date”. Changing defaults does not move a folder. To use the normal name, back up configuration/data outside the program folder, close the app and updater, uninstall with **configuration and data retained**, then install the corrected setup in the desired empty folder with the same user/machine scope. Verify projects, settings and updates before discarding the backup. Do not rename an installed folder or edit its receipt/registry. Portable movement remains a separate supported operation.
 
 Earlier private CyInstaller copies using Ed25519/root cannot switch to GitHub-only mode through an ordinary update, repair or edited receipt. Preserve a data backup, uninstall only that program with data retained, then explicitly install the new GitHub-mode version afresh. Public releases through 0.1.36 used the legacy installer. Never bypass a trust-policy refusal by editing `_cyinstall` state.
 

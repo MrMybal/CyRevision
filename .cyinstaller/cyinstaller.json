@@ -40,8 +40,8 @@
     ],
     "default_scope": "user",
     "default_dir": {
-      "user": "{programs}/CyRevision-CyInstaller",
-      "machine": "{programfiles}/CyRevision-CyInstaller"
+      "user": "{programs}/{app.name}",
+      "machine": "{programfiles}/{app.name}"
     },
     "allow_custom_dir": true,
     "launch_after_install": true
@@ -82,12 +82,12 @@
     "shortcuts": [
       {
         "location": "start_menu",
-        "name": "CyRevision (CyInstaller)",
+        "name": "CyRevision",
         "target": "{install_dir}/{app.main_executable}"
       },
       {
         "location": "desktop",
-        "name": "CyRevision (CyInstaller)",
+        "name": "CyRevision",
         "target": "{install_dir}/{app.main_executable}",
         "option": "desktop_shortcut"
       }

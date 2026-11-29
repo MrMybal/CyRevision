@@ -62,7 +62,7 @@ def run(base, candidate, root):
     current = json.loads((base / 'update.json').read_text())['version']
     newer_version = json.loads((candidate / 'update.json').read_text())['version']
     stage(base, current)
-    installed = home / '.local/opt/CyRevision-CyInstaller'
+    installed = home / '.local/opt/CyRevision'
     receipt = home / '.local/share/cyinstaller/apps/mrmybal.cyrevision/receipt.json'
     setup = next(base.glob('*-setup.run'))
     occupied = root / 'occupied'; occupied.mkdir(); (occupied / 'keep').write_text('untouched')

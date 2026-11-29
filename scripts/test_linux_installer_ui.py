@@ -18,7 +18,7 @@ def run(base, candidate, output):
     next_version = json.loads((candidate / 'update.json').read_text())['version']
     repository = output / 'releases/MrMybal/CyRevision'
     shutil.copytree(base, repository / ('v' + current))
-    installed = home / '.local/opt/CyRevision-CyInstaller'
+    installed = home / '.local/opt/CyRevision'
     receipt = home / '.local/share/cyinstaller/apps/mrmybal.cyrevision/receipt.json'
     ui = installed / '_cyinstall/cyinstall-ui'
     cli = installed / '_cyinstall/cyinstall'

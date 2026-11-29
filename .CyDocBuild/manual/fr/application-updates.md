@@ -5,7 +5,7 @@ description: Mettre à jour installations et portables par GitHub en préservant
 section: Bien démarrer
 parent: getting-started
 order: 45
-sourceRevision: 4
+sourceRevision: 5
 ---
 
 ## Releases uniquement {#releases-only}
@@ -27,7 +27,11 @@ Le moteur attend l’application et son backend avant de remplacer les fichiers.
 ## Première installation ou migration {#first-installation}
 Quittez l’ancien programme et ses services. Sauvegardez données/réglages hors des deux dossiers du programme : `%APPDATA%/CyRevision` et `%LOCALAPPDATA%/CyRevision` sous Windows ; emplacements XDG existants de l’application sous Linux. Gardez vos dépôts personnels à leur place et testez la restauration avant toute suppression.
 
-Pour le premier passage depuis Inno ou l’ancien updater, utilisez le setup hors ligne de confiance dans un autre dossier de programme vide. Données/réglages installés gardent leurs emplacements. Vérifiez projets et préférences dans la nouvelle copie puis retirez séparément l’ancien programme en gardant les données. Un setup initial refuse une destination non vide.
+Une nouvelle installation propose un dossier nommé **CyRevision** sous son parent habituel. Vous pouvez choisir une autre destination avec les permissions nécessaires ; Program Files n’est que le parent par défaut des installations Windows pour toute la machine. Les raccourcis et l’entrée de désinstallation portent le nom du produit. Le paquet Debian garde son emplacement géré par le système de paquets ; utilisez le setup Linux `.run` pour choisir un dossier personnalisé.
+
+Pour le premier passage depuis Inno ou l’ancien updater, utilisez le setup hors ligne de confiance dans le dossier normal du programme lorsqu’il est vide. Si cette destination est occupée, sauvegardez les données et utilisez le désinstalleur vérifié de l’ancien programme en conservant configuration/données avant de lancer le nouveau setup. Une première installation refuse une destination non vide ; n’ajoutez pas de suffixe d’installeur pour contourner ce contrôle. Données/réglages installés gardent leurs emplacements. Après installation, vérifiez projets et préférences avant de supprimer la sauvegarde.
+
+Une installation déjà gérée garde son emplacement enregistré, y compris un ancien dossier `CyRevision-CyInstaller`. Les paquets 0.1.38 corrigés réutilisent les mêmes binaires et la même version applicative : l’updater peut donc annoncer correctement « à jour ». Corriger les valeurs par défaut ne déplace aucun dossier. Pour reprendre le nom normal, sauvegardez configuration/données hors du programme, fermez application et updater, désinstallez avec **conservation de la configuration et des données**, puis installez le setup corrigé dans le dossier vide souhaité en gardant le même périmètre personnel/machine. Vérifiez projets, réglages et mises à jour avant de supprimer la sauvegarde. Ne renommez pas le dossier installé et ne modifiez ni reçu ni registre. Le déplacement des portables reste une opération distincte prise en charge.
 
 Les anciennes copies privées CyInstaller sous Ed25519/racine ne peuvent passer au mode GitHub par mise à jour ordinaire, réparation ou modification du reçu. Sauvegardez les données, désinstallez seulement ce programme en conservant les données, puis installez explicitement à neuf la version GitHub. Les releases publiques jusqu’à 0.1.36 utilisaient l’ancien installeur. Ne contournez pas un refus de confiance en modifiant l’état `_cyinstall`.
 

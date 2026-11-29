@@ -36,8 +36,15 @@ def package(version, app, output, engine, source, platform):
     manifest_bytes = manifest.read_bytes()
     if b'\r\n' in manifest_bytes:
         raise ValueError('The shared manifest must use LF line endings on every platform.')
-    if json.loads(manifest_bytes)['signing'] != {'mode':'github'}:
+    configuration = json.loads(manifest_bytes)
+    if configuration['signing'] != {'mode':'github'}:
         raise ValueError('This distribution requires explicit GitHub-only verification.')
+    if configuration['app']['name'] != 'CyRevision' or configuration['app']['id'] != 'mrmybal.cyrevision':
+        raise ValueError('Keep the real product name and permanent application ID.')
+    if configuration['install']['default_dir'] != {'user':'{programs}/{app.name}','machine':'{programfiles}/{app.name}'} or configuration['install']['allow_custom_dir'] is not True:
+        raise ValueError('Keep the normal CyRevision folder and allow a custom installation destination.')
+    if any(shortcut['name'] != 'CyRevision' for shortcut in configuration['integration']['shortcuts']):
+        raise ValueError('Shortcuts must display the real product name.')
     environment = os.environ.copy()
     for name in ('CYINSTALLER_SIGNING_KEY','CYINSTALLER_ROTATE_FROM_KEY'): environment.pop(name, None)
     cli = engine / ('cyinstall' + suffix)

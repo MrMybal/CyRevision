@@ -4,6 +4,7 @@
 <!-- cyinstaller: severity=recommended -->
 
 ### Changed
+- Correct the 0.1.38 setup folder and shortcut names to CyRevision while retaining custom destinations, existing installed paths and the validated application binaries.
 - Use the official CyInstaller 0.1.0 release engine with explicit GitHub/HTTPS and SHA-256 verification, without publisher signing keys.
 - Deliver Windows/Linux offline installers, managed Debian packages and autonomous portable archives with per-copy data and updater state.
 - Preserve application identity, installed data, normal shutdown, startup confirmation and rollback; document manual migration for earlier signed installations.

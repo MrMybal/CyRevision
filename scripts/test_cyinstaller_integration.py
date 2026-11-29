@@ -83,7 +83,7 @@ def run(base, candidate, engine, next_version, prepared=None):
         shutil.copytree(source, target)
         return target
 
-    installed = sandbox / "LocalAppData/Programs/CyRevision-CyInstaller"
+    installed = sandbox / "LocalAppData/Programs/CyRevision"
     profile = root / "application-profile"
     config = sandbox / "AppData/CyRevision"
     data = sandbox / "LocalAppData/CyRevision"

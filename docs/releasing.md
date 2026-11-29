@@ -24,6 +24,8 @@ Run `node .CyDocBuild/build.mjs`, `node .CyDocBuild/build.mjs --check`, the docu
 
 ## Publish without Actions
 
+For a packaging correction with unchanged application binaries, keep the version and reuse the verified payloads instead of invoking the build commands above. Refresh packaged documentation, regenerate each target's setup/portable assets and combined metadata, and verify unchanged executable/library hashes. Test default and custom destinations as well as a controlled uninstall/reinstall with retained data. Replace the assets of the existing release after validation; preserve its original tag and Git history, and push the packaging correction to `main`. Do not represent a same-version repack as an automatic relocation or a new application update.
+
 Inspect all workflow triggers. Record their current states, temporarily disable only active workflows matching the push/tag/release and restore exactly those states after publication. Use `[skip ci]` for compatible commit events. Never dispatch a workflow during local publication.
 
 Commit reviewed sources with the maintainer's noreply identity, build from that source, tag the release commit and push without rewriting history. Upload every generated platform asset with one common `cyinstaller.json`, `update.json` and `SHA256SUMS.txt`. Verify local hashes against GitHub asset digests before publishing. Only then remove the obsolete releases explicitly requested by the maintainer, preserving necessary trust documents. The Pages deployment is separate; skipping Actions does not update the hosted showcase automatically.

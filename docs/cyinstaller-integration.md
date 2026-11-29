@@ -4,6 +4,14 @@ CyRevision keeps application ID `mrmybal.cyrevision` and its normal installed da
 
 The manifest is shared byte-for-byte by Windows and Linux. Keep UTF-8 with LF line endings on both hosts: SHA-256 checks the exact bytes. Packaging rejects CRLF before generating the archives.
 
+## Installation name and destinations
+
+The corrected 0.1.38 manifest keeps `app.name: CyRevision`, ID `mrmybal.cyrevision`, and the same data paths. Defaults are `{programs}/{app.name}` for user installs and `{programfiles}/{app.name}` for machine installs; only the final folder loses the incorrect suffix. `install.allow_custom_dir` stays `true`. Windows shortcuts and uninstall DisplayName use **CyRevision**. The `.run` installer also accepts a custom folder; native Debian packages keep the engine-managed `/opt/mrmybal.cyrevision` identity/location rather than inventing a second package layout.
+
+Existing managed installations keep their recorded folder. A corrected default is not an automatic relocation, and repackaging unchanged 0.1.38 binaries does not create a newer version for the update checker. Keep a verified backup outside the program folder, close the app/updater, uninstall through the existing engine with configuration/data retained, then run the corrected setup with the same scope in an empty canonical or custom destination. Verify settings, projects and updates before discarding the backup. Never rename an installed directory or rewrite a receipt/registry. A legacy uninstaller must make an occupied canonical destination available before the new setup starts; adding a suffix is not a migration.
+
+This correction follows CyInstaller main's `AGENTS.md` and the [updated French integration guide](https://github.com/MrMybal/CyInstaller/blob/main/Documentation/DocData/guides/CYINSTALLER-INTEGRATION.fr.md). Engine interfaces such as `_cyinstall/` and `CyInstallerUpdate` keep their technical names.
+
 ## Verification policy
 
 The common manifest explicitly selects `"signing": {"mode":"github"}`. Releases trust the configured `MrMybal/CyRevision` repository via HTTPS and verify SHA-256 hashes. This is not an independent publisher signature or Authenticode. There is no private-key parameter, key generation, remote signer or signing workflow. The engine repository may require maintainer access to download build tools; its binaries are included in application distributions. Application online updates require publicly readable release assets; no GitHub token is included in the application.
@@ -33,6 +41,8 @@ Linux needs .NET SDK 9, .NET runtime 8 for tests, Node.js 22+, CMake, C++20, lib
 The shared manifest enables Linux `.run` and `.deb`, with native dependencies and publisher APT explicitly disabled. The `.deb` contains the engine and machine package receipt; update installs a verified GitHub local file through APT. Per-user data continues to use normal XDG paths. Keep Windows/Linux application manifests byte-identical, collect their assets and run `release-manifest` once over the combined directory. Publish `cyinstaller.json`, `update.json`, engines, setups, complete `*-portable.zip`, updater-only `*-portable-payload.zip`, application payloads and `SHA256SUMS.txt`. Do not publish reports, test profiles or candidate releases.
 
 ## Checks and publication
+
+For a packaging-only correction, reuse the verified release's normal application payload on each platform, refresh only packaged documentation/resources, and compare every application executable/library hash before and after. Do not compile or change the application version when those binaries are unchanged. Generate fresh target packages with `scripts/package-cyinstaller.py`, combine with `scripts/finalize-cyinstaller-release.py`, regenerate checksums, and replace the assets of the existing release after isolated default/custom installation and migration checks. Keep the existing tag/history; the correction commit on `main` records the new packaging source.
 
 Run the .NET, native, documentation and packaging tests, real isolated setup/update/rollback checks and two moved portable copies. Verify preserved data, wrong-copy rejection, corrupt payload refusal, normal closure and startup confirmation. Linux GUI checks use Xvfb; actual package lifecycle checks require an isolated root filesystem for APT/dpkg.
 
