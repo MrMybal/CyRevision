@@ -25,7 +25,7 @@ public sealed partial class MainWindowViewModel
     internal void ConfigureAutomationAdapter(CyRevision.Desktop.Native.NativeModelAdapter adapter,Action<string>? navigate=null){_aiSdkUiAdapter=adapter;_aiSdkClassicNavigate=navigate;}
     private System.ComponentModel.PropertyChangedEventHandler? _aiSdkUiChanges;
     private bool _aiSdkBusy, _aiSdkAllowWrite, _aiSdkAllowStage, _aiSdkAllowCommit, _aiSdkAllowNetwork, _aiSdkCompact = true, _aiSdkDiskSpool, _aiSdkMetrics, _aiSdkNotifications, _aiSdkRestore, _aiSdkRemoteEnabled;
-    private string _aiSdkProvider = "ollama", _aiSdkModel = "", _aiSdkEndpoint = "", _aiSdkExecutable = "", _aiSdkKeyEnv = "", _aiSdkPrompt = "", _aiSdkStatus = "CyMCPSDK 0.7.5 · Not connected", _aiSdkCatalogue = "", _aiSdkPending = "", _aiSdkInstanceFile = "", _aiSdkAttachment = "", _aiSdkHistoryId = "main", _aiSdkContextBytes = "0", _aiSdkResultTtl = "300000", _aiSdkCacheTtl = "30000";
+    private string _aiSdkProvider = "ollama", _aiSdkModel = "", _aiSdkEndpoint = "", _aiSdkExecutable = "", _aiSdkKeyEnv = "", _aiSdkPrompt = "", _aiSdkStatus = "CyMCPSDK 0.8.0 · Not connected", _aiSdkCatalogue = "", _aiSdkPending = "", _aiSdkInstanceFile = "", _aiSdkAttachment = "", _aiSdkHistoryId = "main", _aiSdkContextBytes = "0", _aiSdkResultTtl = "300000", _aiSdkCacheTtl = "30000";
     private bool _aiSdkConnected, _aiSdkAccessLoadFailed;
     private LocalMcpAccessProfile _aiSdkLocalAccessProfile;
     private string _aiSdkMcpUrl = "";
@@ -79,6 +79,10 @@ public sealed partial class MainWindowViewModel
     public bool AiSdkAllowNetwork { get => _aiSdkAllowNetwork; set { SetProperty(ref _aiSdkAllowNetwork, value); UpdateAiSdkPermissions(); } }
     public bool AiSdkRemoteEnabled { get => _aiSdkRemoteEnabled; set { SetProperty(ref _aiSdkRemoteEnabled, value); UpdateAiSdkPermissions(); } }
     public bool AiSdkCompactDiscovery { get => _aiSdkCompact; set => SetProperty(ref _aiSdkCompact, value); }
+    private bool _aiSdkCodeMode=true, _aiSdkDocumentation=true, _aiSdkInsight;
+    public bool AiSdkCodeMode { get => _aiSdkCodeMode; set => SetProperty(ref _aiSdkCodeMode,value); }
+    public bool AiSdkDocumentation { get => _aiSdkDocumentation; set => SetProperty(ref _aiSdkDocumentation,value); }
+    public bool AiSdkInsight { get => _aiSdkInsight; set => SetProperty(ref _aiSdkInsight,value); }
     public bool AiSdkDiskSpool { get => _aiSdkDiskSpool; set => SetProperty(ref _aiSdkDiskSpool, value); }
     public bool AiSdkMetrics { get => _aiSdkMetrics; set => SetProperty(ref _aiSdkMetrics, value); }
     public bool AiSdkNotifications { get => _aiSdkNotifications; set => SetProperty(ref _aiSdkNotifications, value); }
@@ -116,7 +120,7 @@ public sealed partial class MainWindowViewModel
         _aiSdkEngine.Add(new("app.state", "Read the current live CyRevision selection and operation state.", AutomationObjectSchema(), AutomationOutputSchema(), true, Handler: async (_, token) => await Dispatcher.UIThread.InvokeAsync<object>(() => new { projectId = SelectedProject?.Id, project = SelectedProject?.Name, CurrentBranch, IsBusy, IsProjectLoading }, DispatcherPriority.Normal, token)));
         _aiSdkEngine.Add(new("app.refresh", "Refresh the selected live repository through the desktop's actual workflow.", AutomationObjectSchema(), AutomationOutputSchema(), true, Handler: async (_, token) => { await Dispatcher.UIThread.InvokeAsync(() => RefreshAsync()); return new { refreshed = true }; }));
         new CyRevision.Desktop.Native.DesktopAutomation(this, _aiSdkEngine, _aiSdkPreferences, _aiSdkUiAdapter??=new(this,_applicationPaths.ConfigurationDirectory),_aiSdkClassicNavigate).Register();
-        _aiSdkRuntime = await Task.Run(() => new CyMcpRuntime(_aiSdkEngine, new { compactDiscovery = AiSdkCompactDiscovery, diskSpool = AiSdkDiskSpool, performance = AiSdkMetrics, notifications = AiSdkNotifications, resultTtlMs = SdkInteger(AiSdkResultTtlMs), cacheTtlMs = SdkInteger(AiSdkCacheTtlMs), memoryBytes = SdkInteger(AiSdkMemoryBytes), diskBytes = SdkInteger(AiSdkDiskBytes), chunkBytes = SdkInteger(AiSdkChunkBytes) }));
+        _aiSdkRuntime = await Task.Run(() => new CyMcpRuntime(_aiSdkEngine, new { compactDiscovery = AiSdkCompactDiscovery, codeMode = AiSdkCodeMode, documentationEnabled = AiSdkDocumentation, insight = AiSdkInsight, diskSpool = AiSdkDiskSpool, performance = AiSdkMetrics, notifications = AiSdkNotifications, resultTtlMs = SdkInteger(AiSdkResultTtlMs), cacheTtlMs = SdkInteger(AiSdkCacheTtlMs), memoryBytes = SdkInteger(AiSdkMemoryBytes), diskBytes = SdkInteger(AiSdkDiskBytes), chunkBytes = SdkInteger(AiSdkChunkBytes) }));
         _aiSdkEngine.Changed += name => { if(!name.StartsWith("app.",StringComparison.Ordinal))Dispatcher.UIThread.Post(() => { if (SelectedProject?.Id == project.Id) _ = RefreshAsync(); }); };
         _aiSdkUiChanges = (_, change) =>
         {
@@ -162,7 +166,12 @@ public sealed partial class MainWindowViewModel
     {
         var settings = new JsonObject(); if (!string.IsNullOrWhiteSpace(AiSdkEndpoint)) settings["base_url"] = AiSdkEndpoint;
         bool directTools = AiSdkProviderId is "codex" or "openai" or "anthropic" or "openrouter" or "ollama" or "openai-compatible" or "llama.cpp" or "lmstudio";
-        if (!directTools && AiSdkInstanceFile.Length > 0)
+        // Only adapters that accept MCP configuration get these settings. The
+        // exec/CLI adapters use the CLI's own MCP configuration on disk.
+        bool configuredMcp = !directTools && _aiSdkRuntime!.Request(new { command = "providers" }).EnumerateArray().Any(provider =>
+            provider.GetProperty("id").GetString() == AiSdkProviderId &&
+            provider.GetProperty("defaults").GetProperty("settings").TryGetProperty("mcp_servers", out _));
+        if (configuredMcp && AiSdkInstanceFile.Length > 0)
         {
             using var descriptor = JsonDocument.Parse(File.ReadAllText(AiSdkInstanceFile)); string url = descriptor.RootElement.GetProperty("url").GetString()!; string token = descriptor.RootElement.TryGetProperty("token", out var secret) ? secret.GetString() ?? "" : "";
             var server = new JsonObject { ["type"] = "http", ["url"] = url + "/mcp" };

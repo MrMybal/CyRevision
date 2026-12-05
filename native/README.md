@@ -45,7 +45,7 @@ See `docs/cyinstaller-integration.md` for packaging and first-install migration.
 
 ## Shared assistant, CLI and MCP runtime
 
-CyMCPSDK 0.7.5 is pinned at `35d2d4fd85982d3d0ba278594e85fa37f325b4f2`
+CyMCPSDK 0.8.0 is pinned at `721df76c33e49d7d7b05bb55dc388e2b2207184b`
 in `cymcp.lock.json`. The application builds Core, Platform, Http, MCP and AI
 from the vendored source snapshot, not an SDK download or precompiled bridge.
 To refresh that snapshot from a local SDK checkout, use
@@ -75,14 +75,14 @@ Run `python scripts/test_cymcp_access_profiles.py` against the development
 output in `artifacts/cymcp-access` for real desktop read/write, authentication,
 CLI and local-fixture chat checks. No GitHub workflow is needed.
 
-CyMCPSDK 0.7.5 requires libcurl development files on Windows as well as POSIX.
+CyMCPSDK 0.8.0 requires libcurl development files on Windows as well as POSIX.
 `scripts/build-cymcp.ps1 -CurlRoot PATH` (or `CURL_ROOT`) selects an installation;
 the application’s `.tools/curl/win-x64` installation is used when available.
 The bridge uses the static MSVC runtime (`/MT`), so libcurl must match it.
 To build a matching curl from source, run
 `scripts/build-cymcp.ps1 -CurlSource PATH_TO_CURL_SOURCE -BuildTests`.
-For this SDK checkout the tested source was
-`../CyMCPSDK/.tools/curl/curl-8.23.0`; no source files there are modified.
+The source directory passed through `-CurlSource` remains an input. Generated curl
+files stay in `artifacts/cymcp-curl-build` and `.tools/curl/win-x64`.
 The tested Windows build uses static libcurl with system Schannel. The curl
 license is included in runtime notices. Custom curl/TLS builds must also supply
 their selected dependencies’ notices.
@@ -91,3 +91,7 @@ Build the integration probe with `scripts/build-cymcp.ps1 -BuildTests`, then run
 `scripts/test_cymcp_access_profiles.py --app PATH --cli PATH --probe PATH`. Add
 `--hub PATH_TO_CyMCPHubMcp.exe` to verify real unconfigured local port discovery
 in Free and Protected. The probe uses the same source-built SDK as the bridge.
+
+The optional embedded Code Mode, native result grep, category/documentation discovery,
+CLI routing, tracing ownership and configuration examples are described in
+[CyMCPSDK 0.8.0 integration](../docs/cymcp-080-integration.md).

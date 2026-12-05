@@ -1,4 +1,5 @@
 #include <cymcp/ai.hpp>
+#include <cymcp/insight.hpp>
 #include <set>
 #include <sstream>
 namespace cymcp {
@@ -63,6 +64,7 @@ ProviderCapabilities ClaudeProvider::capabilities() const {
             o.persistent};
 }
 void ClaudeProvider::connect(const CallContext& input) {
+    CYMCP_INSIGHT_SCOPE("CyMCP.AI/ClaudeProvider::connect");
     auto& p = *impl_;
     std::lock_guard lock(p.mutex);
     auto context = p.begin(input, p.options.connect_timeout);
@@ -95,6 +97,7 @@ Session ClaudeProvider::start_session(std::string model, std::string resume,
     return {std::move(resume), std::move(model)};
 }
 ChatResult ClaudeProvider::send(Session& session, Json& messages, const CallContext& input) {
+    CYMCP_INSIGHT_SCOPE("CyMCP.AI/ClaudeProvider::send");
     auto& p = *impl_;
     std::lock_guard lock(p.mutex);
     auto context = p.begin(input, p.options.turn_timeout);

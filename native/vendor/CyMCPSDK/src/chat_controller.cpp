@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <cymcp/chat_ui.hpp>
+#include <cymcp/insight.hpp>
 
 namespace cymcp {
 namespace {
@@ -397,6 +398,7 @@ const ChatViewState& ChatController::state() const noexcept {
     return impl_->view;
 }
 void ChatController::open(ChatConnection options) {
+    CYMCP_INSIGHT_SCOPE("CyMCP.ChatUI/ChatController::open");
     auto& s = *impl_;
     s.require_idle();
     if (options.provider_id.empty() ||
@@ -447,6 +449,7 @@ void ChatController::open(ChatConnection options) {
     });
 }
 void ChatController::send(std::string text, std::vector<std::filesystem::path> attachments) {
+    CYMCP_INSIGHT_SCOPE("CyMCP.ChatUI/ChatController::send");
     auto& s = *impl_;
     s.require_idle(true);
     if ((text.find_first_not_of(" \t\r\n") == std::string::npos && attachments.empty()) ||
@@ -515,6 +518,7 @@ void ChatController::delete_turn(std::uint64_t user_id) {
     impl_->change_user_turn(user_id, std::nullopt);
 }
 void ChatController::reconnect() {
+    CYMCP_INSIGHT_SCOPE("CyMCP.ChatUI/ChatController::reconnect");
     auto& s = *impl_;
     s.require_idle();
     if (s.view.session_id.empty())

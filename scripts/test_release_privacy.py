@@ -15,6 +15,7 @@ def load(name, filename):
 
 audit = load('audit', 'audit-release-privacy.py')
 receipts = load('receipts', 'verify-release-audits.py')
+repository_privacy = load('repository_privacy', 'check-repository-privacy.py')
 
 class ReleasePrivacyTests(unittest.TestCase):
     def test_user_paths_ascii_and_wide_both_alignments(self):
@@ -103,6 +104,13 @@ class ReleasePrivacyTests(unittest.TestCase):
             self.assertNotIn('home directory', audit.issues_for('PublicRuntime.dylib', data))
             self.assertIn('home directory', audit.issues_for('PublicRuntime.dylib', data + b'changed'))
             self.assertIn('home directory', audit.issues_for('Other.dylib', data))
+
+    def test_sdk_redaction_fixture_approval_requires_exact_bytes_and_path(self):
+        name = 'native/vendor/CyMCPSDK/tests/core_tests.cpp'
+        data = (Path(__file__).resolve().parents[1] / name).read_bytes()
+        self.assertNotIn('private key', repository_privacy.inspect(name, data))
+        self.assertIn('private key', repository_privacy.inspect(name, data + b'\n'))
+        self.assertIn('private key', repository_privacy.inspect('unapproved.cpp', data))
 
     def test_appledouble_metadata_is_not_an_unreal_binary(self):
         result = audit.Audit()

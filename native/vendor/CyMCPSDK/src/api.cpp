@@ -1,5 +1,6 @@
 #include "provider_error.hpp"
 #include <cymcp/ai.hpp>
+#include <cymcp/insight.hpp>
 #include <cymcp/performance.hpp>
 #include <cymcp/resources.hpp>
 #include <limits>
@@ -360,6 +361,7 @@ ProviderCapabilities ApiProvider::capabilities() const {
             false};
 }
 void ApiProvider::connect(const CallContext& input) {
+    CYMCP_INSIGHT_SCOPE("CyMCP.AI/ApiProvider::connect");
     auto context = input;
     context.cancellation.deadline =
         std::min(context.cancellation.deadline, Clock::now() + options_.timeout);
@@ -371,6 +373,7 @@ void ApiProvider::connect(const CallContext& input) {
     list_models(context);
 }
 Json ApiProvider::list_models(const CallContext& input) {
+    CYMCP_INSIGHT_SCOPE("CyMCP.AI/ApiProvider::list_models");
     auto context = input;
     context.cancellation.deadline =
         std::min(context.cancellation.deadline, Clock::now() + options_.timeout);
@@ -439,6 +442,7 @@ Session ApiProvider::start_session(std::string model, std::string resume,
     return {random_token(16), std::move(model)};
 }
 ChatResult ApiProvider::send(Session& session, Json& messages, const CallContext& input) {
+    CYMCP_INSIGHT_SCOPE("CyMCP.AI/ApiProvider::send");
     auto context = input;
     if (options_.turn_timeout.count() > 0)
         context.cancellation.deadline =

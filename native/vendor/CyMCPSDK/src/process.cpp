@@ -2,6 +2,7 @@
 #include <array>
 #include <cstdlib>
 #include <cstring>
+#include <cymcp/insight.hpp>
 #include <cymcp/process.hpp>
 #include "error_credentials.hpp"
 #include <fstream>
@@ -333,6 +334,7 @@ struct Process::Impl {
 Process::Process(const ProcessOptions& options) : Process(options, StdoutFormat::Lines) {}
 Process::Process(const ProcessOptions& options, StdoutFormat format)
     : impl_(std::make_unique<Impl>(options, format)) {
+    CYMCP_INSIGHT_SCOPE("CyMCP.Platform/Process::Process");
     auto& p = *impl_;
     if (!options.max_line_bytes || !options.max_queue_bytes)
         throw Error("InvalidOptions", "Process limits cannot be zero");
@@ -613,6 +615,7 @@ bool Process::running() {
     return impl_->active();
 }
 void Process::write(const std::string& text, const Cancellation& cancel) {
+    CYMCP_INSIGHT_SCOPE("CyMCP.Platform/Process::write");
     auto& p = *impl_;
     std::lock_guard lock(p.write_mutex);
     std::size_t at = 0;
@@ -689,6 +692,7 @@ void Process::close_input() {
 #endif
 }
 bool Process::next(ProcessLine& line, const Cancellation& cancel) {
+    CYMCP_INSIGHT_SCOPE("CyMCP.Platform/Process::next");
     auto& p = *impl_;
     std::unique_lock lock(p.mutex);
     while (true) {
@@ -708,6 +712,7 @@ bool Process::next(ProcessLine& line, const Cancellation& cancel) {
     }
 }
 int Process::wait(const Cancellation& cancel) {
+    CYMCP_INSIGHT_SCOPE("CyMCP.Platform/Process::wait");
     while (running()) {
         cancel.check();
         std::this_thread::sleep_for(std::chrono::milliseconds(10));

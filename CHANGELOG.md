@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.1.39] - 2026-12-05
+<!-- cyinstaller: severity=recommended -->
+
+### Changed
+- Upgrade the source-built CyMCPSDK integration to 0.8.0, including the parallel HTTP timeout fix.
+- Enable embedded Code Mode and the on-demand documentation index by default in the assistant and CLI; keep explicit opt-outs and support for builds without the interpreter.
+- Discover API categories and function counts, load schemas on demand, and filter retained results with native paginated grep without replaying commands.
+- Ship readable AI/manual resources, updated bilingual documentation and optional application-owned CyInsight tracing with static private metadata.
+- Preserve access profiles, schema validation, exact confirmations, cancellation and ownership of services and resources.
+
 ## [0.1.38] - 2026-11-28
 <!-- cyinstaller: severity=recommended -->
 

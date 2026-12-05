@@ -1,3 +1,4 @@
+#include <cymcp/insight.hpp>
 #include <cymcp/local.hpp>
 #include <fstream>
 #include <regex>
@@ -265,6 +266,7 @@ bool DependencyManager::verify(const Package& p, const CallContext& context) con
 }
 std::filesystem::path DependencyManager::install(const Package& p,
                                                  const CallContext& context) const {
+    CYMCP_INSIGHT_SCOPE("CyMCP.Local/DependencyManager::install");
     validate_package(p, options_);
     if (!options_.policy.allows(context, "dependencies.install", receipt(p)))
         throw Error("AccessDenied", "Dependency installation denied by host");

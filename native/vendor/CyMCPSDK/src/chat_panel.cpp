@@ -4,6 +4,7 @@
 #include <cctype>
 #include <cstring>
 #include <cymcp/chat_ui.hpp>
+#include <cymcp/insight.hpp>
 #include <cyui/Core.h>
 #include <cyui/modules/DocumentViews.h>
 
@@ -356,6 +357,7 @@ const std::vector<std::filesystem::path>& ChatPanel::pending_attachments() const
     return impl_->attachments;
 }
 void ChatPanel::draw(const char* id, float width, float height) {
+    CYMCP_INSIGHT_SCOPE("CyMCP.ChatUI/ChatPanel::draw");
     auto& s = *impl_;
     s.controller.poll();
     const auto& state = s.controller.state();

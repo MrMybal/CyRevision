@@ -1,4 +1,5 @@
 #include <cymcp/ai.hpp>
+#include <cymcp/insight.hpp>
 #include <limits>
 namespace cymcp {
 ProviderDiscoveryHints builtin_discovery(const std::string&);
@@ -390,6 +391,7 @@ Json ProviderRegistry::describe() const {
 }
 std::shared_ptr<Provider> ProviderRegistry::create(const std::string& id,
                                                    const ProviderConfig& config) const {
+    CYMCP_INSIGHT_SCOPE("CyMCP.AI/ProviderRegistry::create");
     if (!config.settings.is_object() || config.settings.contains("api_key"))
         throw Error("InvalidOptions", "Use non-secret settings and the separate API key field");
     ProviderFactory factory;

@@ -29,7 +29,7 @@ def run(app, cli, native=None, capture=None):
             assert response.get("ok"), response.get("error")
             return response.get("result")
         def request(command, **values): return receive(send(command, **values))
-        def state(): return request("state", workspace="ai", table="AiSdkMessages", fields=["AiSdkStatus", "AiSdkPendingApproval", "AiSdkHasApproval", "IsAiSdkBusy", "AiSdkInstanceFile", "AiSdkConnected"])
+        def state(): return request("state", workspace="ai", table="AiSdkMessages", fields=["AiSdkStatus", "AiSdkPendingApproval", "AiSdkHasApproval", "IsAiSdkBusy", "AiSdkInstanceFile", "AiSdkConnected", "AiSdkCodeMode", "AiSdkDocumentation"])
         def wait(predicate, label):
             deadline = time.monotonic() + 35
             while time.monotonic() < deadline:
@@ -39,7 +39,8 @@ def run(app, cli, native=None, capture=None):
             raise AssertionError(label + ": " + json.dumps(snapshot))
         def value(snapshot, field): return snapshot["fields"][field]["value"]
         try:
-            wait(lambda s: s["ready"] and not s["busy"], "initialization")
+            initial=wait(lambda s: s["ready"] and not s["busy"], "initialization")
+            assert value(initial,"AiSdkCodeMode") is True and value(initial,"AiSdkDocumentation") is True, "Code Mode/documentation enabled by default"
             request("invoke", action="AddExistingRepositoryAsync", parameters={"path": str(repo)})
             project = wait(lambda s: bool(s["projectId"]) and not s["busy"], "project loading")["projectId"]
             plugins = request("state", workspace="plugins", table="Plugins")["table"]["rows"]

@@ -3,9 +3,11 @@
 #include <cctype>
 #include <charconv>
 #include <cymcp/changes.hpp>
+#include <cymcp/insight.hpp>
 #include <cymcp/performance.hpp>
 #include <cymcp/resources.hpp>
 #include <fstream>
+#include <iomanip>
 #include <limits>
 
 namespace cymcp {
@@ -154,6 +156,17 @@ bool exceeds(const Json& value, std::size_t limit) {
         return true;
     }
 }
+ResourceGrepOptions grep_options(const Json& args) {
+    ResourceGrepOptions query;
+    query.text = args.at("text").get<std::string>();
+    query.uri = args.value("uri", std::string());
+    query.cursor = args.value("cursor", std::string());
+    query.ignore_case = args.value("ignore_case", false);
+    query.limit = args.value("limit", std::size_t(50));
+    query.context_lines = args.value("context_lines", std::size_t(0));
+    query.validate();
+    return query;
+}
 } // namespace
 struct ResourceRegistry::Impl {
     struct Entry {
@@ -171,14 +184,19 @@ struct ResourceRegistry::Impl {
     std::size_t disk_bytes = 0;
     std::shared_ptr<DiskRoot> disk_root;
     std::shared_ptr<ChangeFeed> changes;
-    std::condition_variable_any wake;
-    std::jthread janitor;
+    std::condition_variable wake;
+    std::thread janitor;
+    bool stopping = false;
     std::uint64_t revision = 0, tick = 0;
     struct Grep {
-        std::string text, owner, tail;
-        bool ignore_case = false, skip_line = false;
+        ResourceGrepOptions query;
+        std::string owner, tail, prefix, excerpt;
+        bool matched = false;
         std::uint64_t revision = 0;
         std::size_t index = 0, offset = 0, line = 1, line_start = 0;
+        std::size_t line_bytes = 0, hit_offset = 0, excerpt_offset = 0;
+        std::deque<Json> before;
+        std::deque<std::pair<Json, std::size_t>> pending;
         Clock::time_point expires;
     };
     std::map<std::string, Grep> greps;
@@ -193,10 +211,10 @@ struct ResourceRegistry::Impl {
             disk_root->path =
                 std::filesystem::absolute(o.disk_directory) / ("cymcp-results-" + random_token(16));
             private_directory(disk_root->path);
-            janitor = std::jthread([this](std::stop_token stop) {
+            janitor = std::thread([this] {
                 std::unique_lock lock(mutex);
-                while (!stop.stop_requested()) {
-                    wake.wait_for(lock, stop, std::chrono::seconds(1), [] { return false; });
+                while (!stopping) {
+                    wake.wait_for(lock, std::chrono::seconds(1), [this] { return stopping; });
                     prune();
                 }
             });
@@ -204,7 +222,10 @@ struct ResourceRegistry::Impl {
     }
     ~Impl() {
         if (janitor.joinable()) {
-            janitor.request_stop();
+            {
+                std::lock_guard lock(mutex);
+                stopping = true;
+            }
             wake.notify_all();
             janitor.join();
         }
@@ -346,6 +367,7 @@ Json ResourceRegistry::list(std::size_t offset, std::size_t limit) const {
     return {{"resources", result}, {"total", p.public_resources.size()}, {"revision", p.revision}};
 }
 Json ResourceRegistry::read(const std::string& uri, const CallContext& context) const {
+    CYMCP_INSIGHT_SCOPE("CyMCP.Core/ResourceRegistry::read");
     context.cancellation.check();
     auto& p = *impl_;
     if (!p.policy.allows(context, "resources.read", {{"uri", uri}}))
@@ -453,6 +475,7 @@ Json ResourceRegistry::store_json(const Json& value, const CallContext& context)
 Json ResourceRegistry::store_stream(
     const std::function<void(std::ostream&, const CallContext&)>& producer, std::string mime_type,
     const CallContext& context, bool binary) {
+    CYMCP_INSIGHT_SCOPE("CyMCP.Core/ResourceRegistry::store_stream");
     context.cancellation.check();
     auto& p = *impl_;
     if (!producer || mime_type.empty() || mime_type.size() > 256)
@@ -534,53 +557,167 @@ std::size_t ResourceRegistry::stored_bytes() const {
     return p.bytes;
 }
 
+void ResourceGrepOptions::validate() const {
+    if (text.empty() || text.size() > 4096 || text.find_first_of("\r\n") != std::string::npos ||
+        uri.size() > 4096 || cursor.size() > 256 || !limit || limit > 100 || context_lines > 5)
+        throw Error("InvalidParameters", "Grep requires single-line literal text (1..4096 bytes), "
+                                         "limit 1..100 and context_lines 0..5");
+}
 Json ResourceRegistry::grep(std::string text, bool ignore_case, std::string cursor,
                             const CallContext& context) {
+    ResourceGrepOptions query;
+    query.text = std::move(text);
+    query.ignore_case = ignore_case;
+    query.cursor = std::move(cursor);
+    return grep(query, context);
+}
+Json ResourceRegistry::grep(const ResourceGrepOptions& query, const CallContext& context) {
+    CYMCP_INSIGHT_SCOPE("CyMCP.Core/ResourceRegistry::grep");
     context.cancellation.check();
+    query.validate();
     auto& p = *impl_;
-    if (text.empty() || text.size() > 4096)
-        throw Error("InvalidParameters", "Resource grep text must contain 1..4096 bytes");
     Impl::Grep state;
     std::vector<std::shared_ptr<Impl::Entry>> entries;
     {
         std::lock_guard lock(p.mutex);
+        p.prune();
         for (auto it = p.greps.begin(); it != p.greps.end();) {
             if (it->second.expires <= Clock::now())
                 it = p.greps.erase(it);
             else
                 ++it;
         }
-        if (!cursor.empty()) {
-            auto found = p.greps.find(cursor);
+        if (!query.cursor.empty()) {
+            auto found = p.greps.find(query.cursor);
             if (found == p.greps.end() || found->second.owner != context.principal ||
-                found->second.text != text || found->second.ignore_case != ignore_case)
+                found->second.query.text != query.text || found->second.query.uri != query.uri ||
+                found->second.query.ignore_case != query.ignore_case ||
+                found->second.query.limit != query.limit ||
+                found->second.query.context_lines != query.context_lines)
                 throw Error("SearchExpired",
                             "Resource search cursor is unavailable or belongs to another query");
             state = found->second;
         } else {
-            state.text = text;
-            state.ignore_case = ignore_case;
+            state.query = query;
             state.owner = context.principal;
             state.revision = p.revision;
         }
-        for (const auto& [uri, entry] : p.public_resources)
-            entries.push_back(entry);
+        if (query.uri.empty()) {
+            for (const auto& [uri, entry] : p.public_resources)
+                entries.push_back(entry);
+        } else {
+            auto found = p.public_resources.find(query.uri);
+            if (found != p.public_resources.end())
+                entries.push_back(found->second);
+            else if (auto retained = p.stored.find(query.uri);
+                     retained != p.stored.end() && retained->second->owner == context.principal) {
+                retained->second->used = ++p.tick;
+                entries.push_back(retained->second);
+            } else
+                throw Error("ResourceNotFound", "Resource is unavailable or expired");
+        }
     }
-    const auto needle = ignore_case ? lower(text) : text;
+    const auto needle = query.ignore_case ? lower(query.text) : query.text;
+    constexpr std::size_t excerpt_bytes = 512;
     Json matches = Json::array();
-    while (state.index < entries.size() && matches.size() < 50) {
+    while (state.index < entries.size() && matches.size() < query.limit) {
         context.cancellation.check();
         const auto& entry = *entries[state.index];
         const auto& resource = entry.resource;
-        if (resource.binary ||
-            !p.policy.allows(context, "resources.read", {{"uri", resource.uri}}) ||
-            state.offset >= resource.size) {
+        const auto reset = [&] {
             ++state.index;
             state.offset = 0;
             state.line = 1;
             state.line_start = 0;
+            state.line_bytes = 0;
             state.tail.clear();
-            state.skip_line = false;
+            state.prefix.clear();
+            state.excerpt.clear();
+            state.matched = false;
+            state.before.clear();
+            state.pending.clear();
+        };
+        if (!p.policy.allows(context, "resources.read", {{"uri", resource.uri}})) {
+            if (!query.uri.empty())
+                throw Error("AccessDenied", "Resource grep denied");
+            reset();
+            continue;
+        }
+        if (resource.binary) {
+            if (!query.uri.empty())
+                throw Error("InvalidResource", "Cannot grep a binary resource");
+            reset();
+            continue;
+        }
+        const auto read_uri = [&](std::size_t offset) {
+            return std::string(chunk_prefix) + entry.token + "/" + std::to_string(offset);
+        };
+        const auto finish_line = [&](std::size_t next_offset) {
+            auto text = preview(state.prefix, excerpt_bytes);
+            if (text.size() == state.line_bytes && !text.empty() && text.back() == '\r')
+                text.pop_back();
+            Json line = {{"line", state.line},
+                         {"byteOffset", state.line_start},
+                         {"text", text},
+                         {"truncated", state.line_bytes > excerpt_bytes},
+                         {"readUri", read_uri(state.line_start)}};
+            for (auto& pending : state.pending) {
+                pending.first["after"].push_back(line);
+                --pending.second;
+            }
+            while (!state.pending.empty() && !state.pending.front().second) {
+                matches.push_back(std::move(state.pending.front().first));
+                state.pending.pop_front();
+            }
+            if (state.matched) {
+                const bool short_line = state.line_bytes <= excerpt_bytes;
+                const auto excerpt_offset = short_line ? state.line_start : state.excerpt_offset;
+                auto excerpt = short_line ? text : preview(state.excerpt, excerpt_bytes);
+                if (!short_line &&
+                    excerpt_offset + excerpt.size() == state.line_start + state.line_bytes &&
+                    !excerpt.empty() && excerpt.back() == '\r')
+                    excerpt.pop_back();
+                Json hit = {{"uri", resource.uri},
+                            {"name", resource.name},
+                            {"line", state.line},
+                            {"byteOffset", state.hit_offset},
+                            {"lineByteOffset", state.line_start},
+                            {"excerptByteOffset", excerpt_offset},
+                            {"lineBytes", state.line_bytes},
+                            {"text", std::move(excerpt)},
+                            {"truncated", !short_line},
+                            {"readUri", read_uri(state.line_start)}};
+                if (query.context_lines) {
+                    hit["before"] = Json::array();
+                    for (const auto& previous : state.before)
+                        hit["before"].push_back(previous);
+                    hit["after"] = Json::array();
+                    state.pending.emplace_back(std::move(hit), query.context_lines);
+                } else
+                    matches.push_back(std::move(hit));
+            }
+            if (query.context_lines) {
+                state.before.push_back(std::move(line));
+                if (state.before.size() > query.context_lines)
+                    state.before.pop_front();
+            }
+            ++state.line;
+            state.line_start = next_offset;
+            state.line_bytes = 0;
+            state.tail.clear();
+            state.prefix.clear();
+            state.excerpt.clear();
+            state.matched = false;
+        };
+        if (state.offset >= resource.size) {
+            if (state.line_bytes)
+                finish_line(state.offset);
+            while (!state.pending.empty() && matches.size() < query.limit) {
+                matches.push_back(std::move(state.pending.front().first));
+                state.pending.pop_front();
+            }
+            if (state.pending.empty())
+                reset();
             continue;
         }
         const auto wanted = std::min(p.options.chunk_bytes, resource.size - state.offset);
@@ -589,39 +726,36 @@ Json ResourceRegistry::grep(std::string text, bool ignore_case, std::string curs
         if (block.size() != wanted)
             throw Error("ResourceChanged", "Resource changed during grep");
         std::size_t pos = 0;
-        while (pos < block.size() && matches.size() < 50) {
+        while (pos < block.size() && matches.size() < query.limit) {
             const auto newline = block.find('\n', pos);
             const auto end = newline == std::string::npos ? block.size() : newline;
-            const auto fragment = block.substr(pos, end - pos);
-            if (!state.skip_line) {
-                auto combined = state.tail + fragment;
-                const auto searchable = ignore_case ? lower(combined) : combined;
+            const auto fragment = std::string_view(block).substr(pos, end - pos);
+            if (state.prefix.size() < excerpt_bytes + 4)
+                state.prefix.append(fragment.substr(0, excerpt_bytes + 4 - state.prefix.size()));
+            if (!state.matched) {
+                auto combined = state.tail + std::string(fragment);
+                const auto searchable = query.ignore_case ? lower(combined) : combined;
                 if (const auto hit = searchable.find(needle); hit != std::string::npos) {
-                    const auto absolute = state.offset + pos - state.tail.size() + hit;
+                    state.hit_offset = state.offset + pos - state.tail.size() + hit;
                     auto start = hit > 60 ? hit - 60 : 0;
                     while (start < combined.size() &&
                            (static_cast<unsigned char>(combined[start]) & 0xc0) == 0x80)
                         ++start;
-                    matches.push_back({{"uri", resource.uri},
-                                       {"name", resource.name},
-                                       {"line", state.line},
-                                       {"byteOffset", absolute},
-                                       {"text", preview(std::string_view(combined).substr(start))},
-                                       {"readUri", std::string(chunk_prefix) + entry.token + "/" +
-                                                       std::to_string(state.line_start)}});
-                    state.skip_line = true;
+                    state.excerpt_offset = state.offset + pos - state.tail.size() + start;
+                    state.excerpt = combined.substr(start, excerpt_bytes + 4);
+                    state.matched = true;
                     state.tail.clear();
-                } else
-                    state.tail = combined.substr(
-                        combined.size() > needle.size() ? combined.size() - needle.size() : 0);
-            }
+                } else {
+                    const auto keep = std::min(combined.size(), needle.size() + 60);
+                    state.tail = combined.substr(combined.size() - keep);
+                }
+            } else if (state.excerpt.size() < excerpt_bytes + 4)
+                state.excerpt.append(fragment.substr(0, excerpt_bytes + 4 - state.excerpt.size()));
+            state.line_bytes += fragment.size();
             pos = end;
             if (newline != std::string::npos) {
                 ++pos;
-                ++state.line;
-                state.line_start = state.offset + pos;
-                state.tail.clear();
-                state.skip_line = false;
+                finish_line(state.offset + pos);
             }
         }
         state.offset += pos;
@@ -630,10 +764,19 @@ Json ResourceRegistry::grep(std::string text, bool ignore_case, std::string curs
     Json result = {{"matches", matches}, {"complete", complete}};
     {
         std::lock_guard lock(p.mutex);
-        if (p.revision != state.revision)
+        if (query.uri.empty() && p.revision != state.revision)
             throw Error("ResourceChanged", "Resource catalogue changed during grep");
-        if (!cursor.empty())
-            p.greps.erase(cursor);
+        if (!query.uri.empty()) {
+            p.prune();
+            const auto& searched = entries.front();
+            auto found =
+                searched->stored ? p.stored.find(query.uri) : p.public_resources.find(query.uri);
+            const auto end = searched->stored ? p.stored.end() : p.public_resources.end();
+            if (found == end || found->second != searched)
+                throw Error("ResourceChanged", "Resource expired or changed during grep");
+        }
+        if (!query.cursor.empty())
+            p.greps.erase(query.cursor);
         if (!complete) {
             if (p.greps.size() >= 128)
                 p.greps.erase(p.greps.begin());
@@ -645,6 +788,26 @@ Json ResourceRegistry::grep(std::string text, bool ignore_case, std::string curs
     }
     return result;
 }
+Json ResourceRegistry::grep_result(const Json& value, const ResourceGrepOptions& query,
+                                   const CallContext& context) {
+    query.validate();
+    if (!query.uri.empty() || !query.cursor.empty())
+        throw Error("InvalidParameters", "A new result grep cannot specify uri or cursor");
+    auto handle = store_stream(
+        [&value](std::ostream& out, const auto&) {
+            if (value.is_string()) {
+                const auto& text = value.get_ref<const std::string&>();
+                out.write(text.data(), static_cast<std::streamsize>(text.size()));
+            } else
+                out << std::setw(2) << value;
+        },
+        value.is_string() ? "text/plain" : "application/json", context);
+    auto scoped = query;
+    scoped.uri = handle.at("uri").get<std::string>();
+    auto result = grep(scoped, context);
+    result["resource"] = std::move(handle);
+    return result;
+}
 struct ToolGateway::Impl {
     std::shared_ptr<const Registry> target;
     std::shared_ptr<ResourceRegistry> resources;
@@ -653,49 +816,220 @@ struct ToolGateway::Impl {
     std::shared_ptr<const Json> snapshot;
     struct Summary {
         Json value;
-        std::string searchable;
+        std::string searchable, category;
     };
     std::vector<Summary> summaries;
+    std::map<std::string, std::size_t> categories;
     std::string generation;
+    struct Document {
+        Json value;
+        std::string searchable;
+    };
+    std::vector<Document> documentation;
+    std::string documentation_generation;
     Impl(std::shared_ptr<const Registry> r, ToolGatewayOptions o,
          std::shared_ptr<ResourceRegistry> shared_resources)
         : target(std::move(r)),
           resources(shared_resources
                         ? std::move(shared_resources)
                         : std::make_shared<ResourceRegistry>(Policy::allow_all(), o.resources)),
-          options(o) {
+          options(std::move(o)) {
         if (!target || !o.page_size || o.page_size > 100 || !o.inline_bytes)
             throw Error("InvalidOptions", "Invalid tool gateway options");
+        if (options.documentation.size() > 1024)
+            throw Error("InvalidOptions", "Documentation index exceeds 1024 entries");
+        std::map<std::string, bool> ids;
+        for (const auto& link : options.documentation) {
+            const auto colon = link.uri.find(':');
+            const auto scheme = lower(link.uri.substr(0, colon));
+            const auto alpha = [](unsigned char c) {
+                return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
+            };
+            bool valid_uri = colon != std::string::npos && colon > 0 &&
+                             colon + 1 < link.uri.size() &&
+                             alpha(static_cast<unsigned char>(link.uri.front()));
+            if (valid_uri) {
+                for (std::size_t i = 1; i < colon; ++i) {
+                    const auto c = static_cast<unsigned char>(link.uri[i]);
+                    valid_uri &=
+                        alpha(c) || (c >= '0' && c <= '9') || c == '+' || c == '-' || c == '.';
+                }
+            }
+            valid_uri &= scheme != "javascript" && scheme != "vbscript" && scheme != "data";
+            valid_uri &= std::none_of(link.uri.begin(), link.uri.end(), [](unsigned char c) {
+                return c <= 32 || c == 127 || c == '\\';
+            });
+            if (link.id.empty() || link.id.size() > 128 || ids.contains(link.id) ||
+                link.id.find_first_not_of(
+                    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_.-") !=
+                    std::string::npos ||
+                link.title.empty() || link.title.size() > 256 || !valid_uri ||
+                link.uri.size() > 4096 || (link.kind != "ai" && link.kind != "app") ||
+                link.format.empty() || link.format.size() > 64 || link.mime_type.size() > 256 ||
+                link.description.size() > 16384 || link.language.size() > 64 ||
+                link.version.size() > 128)
+                throw Error("InvalidOptions", "Invalid documentation id, title, URI or metadata");
+            ids[link.id] = true;
+            Json value = {{"id", link.id},
+                          {"title", link.title},
+                          {"uri", link.uri},
+                          {"kind", link.kind},
+                          {"format", link.format}};
+            if (!link.mime_type.empty())
+                value["mimeType"] = link.mime_type;
+            if (!link.description.empty())
+                value["description"] = preview(link.description);
+            if (!link.language.empty())
+                value["language"] = link.language;
+            if (!link.version.empty())
+                value["version"] = link.version;
+            try {
+                (void)value.dump();
+                // Validate full descriptions too, not only their bounded previews.
+                (void)Json(link.description).dump();
+            } catch (const Json::exception&) {
+                throw Error("InvalidOptions", "Documentation metadata must be UTF-8");
+            }
+            documentation.push_back(
+                {std::move(value),
+                 lower(link.id + " " + link.title + " " + link.description + " " + link.format +
+                       " " + link.language + " " + link.version + " " + link.uri)});
+        }
+        std::sort(documentation.begin(), documentation.end(), [](const auto& a, const auto& b) {
+            return a.value.at("id").template get<std::string>() <
+                   b.value.at("id").template get<std::string>();
+        });
+        if (!documentation.empty())
+            documentation_generation = random_token(16);
+    }
+    Json documentation_page(const Json& args, const CallContext& ctx,
+                            const std::string& query) const {
+        CYMCP_INSIGHT_SCOPE("CyMCP.Core/ToolGateway::documentation_page");
+        const auto kind = args.value("kind", std::string());
+        if (documentation.empty() || args.contains("category") ||
+            (args.contains("kind") && kind != "ai" && kind != "app"))
+            throw Error("InvalidParameters",
+                        "Documentation is disabled or its filters are invalid");
+        const auto key = documentation_generation + "-" + sha256(Json::array({kind, query}).dump());
+        std::size_t offset = 0;
+        if (args.contains("cursor")) {
+            const auto cursor = args.at("cursor").get<std::string>();
+            const auto colon = cursor.find(':');
+            if (colon == std::string::npos || cursor.substr(0, colon) != key)
+                throw Error("InvalidParameters",
+                            "Documentation cursor expired or belongs to another query");
+            offset = number(std::string_view(cursor).substr(colon + 1));
+        }
+        Json page = Json::array();
+        std::size_t matched = 0;
+        for (const auto& document : documentation) {
+            ctx.cancellation.check();
+            if ((!kind.empty() && document.value["kind"] != kind) ||
+                (!query.empty() && document.searchable.find(query) == std::string::npos))
+                continue;
+            if (matched >= offset && page.size() < options.page_size) {
+                auto value = document.value;
+                value["readable"] = resources->readable(value.at("uri").get<std::string>(), ctx);
+                page.push_back(std::move(value));
+            }
+            ++matched;
+        }
+        if (offset > matched)
+            throw Error("InvalidParameters", "Invalid documentation cursor");
+        Json result = {{"documentation", page},
+                       {"total_documents", matched},
+                       {"revision", documentation_generation}};
+        if (offset + page.size() < matched)
+            result["nextCursor"] = key + ":" + std::to_string(offset + page.size());
+        return result;
     }
     Json search(const Json& args, const CallContext& ctx) {
+        CYMCP_INSIGHT_SCOPE("CyMCP.Core/ToolGateway::search");
         ctx.cancellation.check();
         const auto query = lower(args.value("query", std::string()));
-        if (query.size() > 1024)
-            throw Error("InvalidParameters", "Search query exceeds limit");
+        const auto view = args.value("view", std::string("tools"));
+        const auto category = args.value("category", std::string());
+        if (query.size() > 1024 || category.size() > 128 ||
+            (args.contains("category") && category.empty()) ||
+            (view != "tools" && view != "categories" && view != "documentation"))
+            throw Error("InvalidParameters", "Invalid search query, category or view");
+        if (view == "documentation")
+            return documentation_page(args, ctx, query);
+        if (args.contains("kind"))
+            throw Error("InvalidParameters", "kind is only valid for documentation searches");
         auto current = target->summaries();
         std::lock_guard lock(mutex);
         if (current != snapshot) {
             snapshot = std::move(current);
             summaries.clear();
+            categories.clear();
             generation = random_token(16);
             for (const auto& tool : *snapshot) {
                 const auto name = tool.at("name").get<std::string>();
                 const auto description = tool.at("description").get<std::string>();
+                const auto dot = name.find('.');
+                const auto group = dot != std::string::npos && dot > 0 ? name.substr(0, dot)
+                                                                       : std::string("general");
                 summaries.push_back({{{"name", name},
+                                      {"category", group},
                                       {"description", preview(description)},
                                       {"annotations", tool.at("annotations")}},
-                                     lower(name + " " + description)});
+                                     lower(name + " " + description),
+                                     group});
+                ++categories[group];
             }
         }
+        // Bind cursors to every filter and to the view, avoiding cross-category pages.
+        const auto cursor_key =
+            generation + "-" + sha256(Json::array({view, category, query}).dump());
         std::size_t offset = 0;
         if (args.contains("cursor")) {
             const auto cursor = args.at("cursor").get<std::string>();
             const auto colon = cursor.find(':');
-            if (colon == std::string::npos ||
-                cursor.substr(0, colon) != generation + "-" + sha256(query))
+            if (colon == std::string::npos || cursor.substr(0, colon) != cursor_key)
                 throw Error("InvalidParameters",
                             "Search cursor expired or belongs to another query");
             offset = number(std::string_view(cursor).substr(colon + 1));
+        }
+        const auto accepts = [&](const Summary& item) {
+            return (category.empty() || item.category == category) &&
+                   (query.empty() || item.searchable.find(query) != std::string::npos);
+        };
+        if (view == "categories") {
+            // Counts describe the same filtered set that view=tools would list.
+            std::map<std::string, std::size_t> counts;
+            if (query.empty()) {
+                if (category.empty())
+                    counts = categories;
+                else if (auto found = categories.find(category); found != categories.end())
+                    counts.emplace(*found);
+            } else {
+                for (std::size_t i = 0; i < summaries.size(); ++i) {
+                    if ((i & 127) == 0)
+                        ctx.cancellation.check();
+                    if (accepts(summaries[i]))
+                        ++counts[summaries[i].category];
+                }
+            }
+            if (offset > counts.size())
+                throw Error("InvalidParameters", "Invalid category cursor");
+            Json page = Json::array();
+            std::size_t index = 0, functions = 0;
+            for (const auto& [name, count] : counts) {
+                if ((index & 127) == 0)
+                    ctx.cancellation.check();
+                functions += count;
+                if (index >= offset && page.size() < options.page_size)
+                    page.push_back({{"name", name}, {"functions", count}});
+                ++index;
+            }
+            Json result = {{"categories", page},
+                           {"total_categories", counts.size()},
+                           {"total_functions", functions},
+                           {"revision", generation}};
+            if (offset + page.size() < counts.size())
+                result["nextCursor"] = cursor_key + ":" + std::to_string(offset + page.size());
+            return result;
         }
         if (offset > summaries.size())
             throw Error("InvalidParameters", "Invalid search cursor");
@@ -704,17 +1038,32 @@ struct ToolGateway::Impl {
         for (; i < summaries.size() && matches.size() < options.page_size; ++i) {
             if ((i & 127) == 0)
                 ctx.cancellation.check();
-            if (query.empty() || summaries[i].searchable.find(query) != std::string::npos)
+            if (accepts(summaries[i]))
                 matches.push_back(summaries[i].value);
         }
         Json result = {{"tools", matches}, {"revision", generation}};
         if (i < summaries.size())
-            result["nextCursor"] = generation + "-" + sha256(query) + ":" + std::to_string(i);
+            result["nextCursor"] = cursor_key + ":" + std::to_string(i);
         return result;
     }
     Json invoke(const Json& args, const CallContext& context) {
+        CYMCP_INSIGHT_SCOPE("CyMCP.Core/ToolGateway::invoke");
+        // Validate the filter before invoking a potentially side-effecting operation.
+        ResourceGrepOptions query;
+        if (args.contains("grep"))
+            query = grep_options(args.at("grep"));
         auto result = target->invoke(args.at("name").get<std::string>(),
                                      args.value("arguments", Json::object()), context);
+        if (args.contains("grep")) {
+            try {
+                return resources->grep_result(result, query, context);
+            } catch (const Error& error) {
+                throw Error("ResultFilterFailed", "Tool completed, but result grep failed (" +
+                                                      error.code +
+                                                      "). Do not repeat a write to "
+                                                      "retrieve its output.");
+            }
+        }
         if (!exceeds(result, options.inline_bytes))
             return result;
         try {
@@ -740,11 +1089,34 @@ ToolGateway::ToolGateway(std::shared_ptr<const Registry> target, ToolGatewayOpti
                     {"required", std::move(required)},
                     {"additionalProperties", false}};
     };
-    tools_->add({"cy_tools_search",
-                 "Search application tools by name or description. Returns summaries only; follow "
-                 "nextCursor for more.",
-                 object({{"query", text()}, {"cursor", text()}}, Json::array()), Json::object(),
-                 true,
+    Json grep_properties = {
+        {"text", {{"type", "string"}, {"minLength", 1}, {"maxLength", 4096}}},
+        {"ignore_case", {{"type", "boolean"}}},
+        {"limit", {{"type", "integer"}, {"minimum", 1}, {"maximum", 100}}},
+        {"context_lines", {{"type", "integer"}, {"minimum", 0}, {"maximum", 5}}}};
+    const auto result_grep_schema = object(grep_properties, {"text"});
+    grep_properties["uri"] = text();
+    grep_properties["cursor"] = text();
+    Json search_properties = {
+        {"query", text()},
+        {"cursor", text()},
+        {"view", {{"type", "string"}, {"enum", {"tools", "categories"}}}},
+        {"category", {{"type", "string"}, {"minLength", 1}, {"maxLength", 128}}}};
+    std::string search_description =
+        "Discover API groups with view='categories': names, function counts and totals. "
+        "Default view='tools' returns summaries. Optional exact category filter; query "
+        "matches tool names/descriptions in either view. Category is the prefix before "
+        "the first dot, else general. Follow nextCursor with identical options.";
+    if (!impl_->documentation.empty()) {
+        search_properties["view"]["enum"].push_back("documentation");
+        search_properties["kind"] = {{"type", "string"}, {"enum", {"ai", "app"}}};
+        search_description +=
+            " Optional view='documentation' lists configured links, not contents; "
+            "filter kind=ai/app and query over document metadata. readable=true allows "
+            "cy_resources_read(uri); external links require a client reader. No automatic fetch.";
+    }
+    tools_->add({"cy_tools_search", search_description, object(search_properties, Json::array()),
+                 Json::object(), true,
                  [p = impl_](const Json& a, const CallContext& c) { return p->search(a, c); }});
     tools_->add({"cy_tools_describe",
                  "Load the complete input/output schema of one application tool before calling it.",
@@ -755,10 +1127,14 @@ ToolGateway::ToolGateway(std::shared_ptr<const Registry> target, ToolGatewayOpti
                  }});
     tools_->add(
         {"cy_tools_call",
-         "Call an application tool by name and validated arguments. Large results return a private "
-         "resource handle, retained for a bounded time; read it with cy_resources_read.",
-         object({{"name", text()}, {"arguments", {{"type", "object"}}}}, {"name"}), Json::object(),
-         false, [p = impl_](const Json& a, const CallContext& c) { return p->invoke(a, c); }});
+         "Call a tool once with validated arguments. Optional grep {text,ignore_case?,limit?,"
+         "context_lines?} returns matching lines only (literal text, JSON formatted as lines). "
+         "Large or filtered results retain a private resource; page grep with cy_resources_grep.",
+         object(
+             {{"name", text()}, {"arguments", {{"type", "object"}}}, {"grep", result_grep_schema}},
+             {"name"}),
+         Json::object(), false,
+         [p = impl_](const Json& a, const CallContext& c) { return p->invoke(a, c); }});
     tools_->add({"cy_resources_read",
                  "Read a resource manifest or one bounded chunk. Follow firstUri/nextUri only when "
                  "needed. Expired handles require a new explicit operation.",
@@ -768,15 +1144,14 @@ ToolGateway::ToolGateway(std::shared_ptr<const Registry> target, ToolGatewayOpti
                  }});
     tools_->add(
         {"cy_resources_grep",
-         "Search registered text resources for literal text without loading whole resources. "
-         "Returns matching lines and readUri links; continue with the same text/ignore_case and "
-         "nextCursor.",
-         object({{"text", text()}, {"ignore_case", {{"type", "boolean"}}}, {"cursor", text()}},
-                {"text"}),
-         Json::object(), true, [p = impl_](const Json& a, const CallContext& c) {
-             return p->resources->grep(a.at("text").get<std::string>(),
-                                       a.value("ignore_case", false),
-                                       a.value("cursor", std::string()), c);
+         "Grep literal text internally; optional uri selects one public resource or your retained "
+         "tool result, otherwise searches public resources. Returns line numbers, bounded "
+         "excerpts, "
+         "readUri and optional context_lines (0..5). limit: 1..100 (default 50). Continue with "
+         "cursor=nextCursor and identical search options; never rerun the tool for another page.",
+         object(grep_properties, {"text"}), Json::object(), true,
+         [p = impl_](const Json& a, const CallContext& c) {
+             return p->resources->grep(grep_options(a), c);
          }});
 }
 std::shared_ptr<ResourceRegistry> ToolGateway::resources() const {

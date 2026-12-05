@@ -52,7 +52,10 @@ test('links, sections, media and legacy aliases all resolve',()=>{
 });
 
 test('distribution has the complete local reader, logo and only the selected media modules',async()=>{
-  assert.deepEqual((await fs.readdir(output)).sort(),['DocAI.md','DocData','Documentation.html']);
+  assert.deepEqual((await fs.readdir(output)).sort(),['AutomationAI.md','DocAI.md','DocData','Documentation.html','Manual.en.md','Manual.fr.md']);
+  assert.match(await fs.readFile(path.join(output,'AutomationAI.md'),'utf8'),/cy_tools_search/);
+  for(const language of ['en','fr'])assert.match(await fs.readFile(path.join(output,`Manual.${language}.md`),'utf8'),/cy_tools_execute/);
+  assert.ok(!data.pages.some(page=>page.text.includes('CyRevision automation guide for agents')));
   for(const page of data.pages)for(const asset of page.assets||[]){
     assert.match(asset,/^assets\//);assert.ok(!asset.includes('..'));
     assert.ok((await fs.stat(path.join(resources,decodeURIComponent(asset)))).isFile());

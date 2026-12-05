@@ -1,5 +1,6 @@
 """Check tracked/staged files without printing credential values or personal paths."""
 import argparse
+import hashlib
 import os
 import pathlib
 import re
@@ -10,6 +11,11 @@ PROFILE_PATH = re.compile(rb"(?i)[a-z]:[\\/]+Users[\\/]+(?!Public\b|Default\b|<)
 LOCAL_PROJECT = re.compile(rb"(?i)[a-z]:[\\/]+_Project[\\/]+")
 PRIVATE_KEY = re.compile(rb"-----BEGIN (?:RSA |EC |DSA |OPENSSH |ENCRYPTED )?PRIVATE KEY-----")
 NATIVE_SOURCE = re.compile(rb"[A-Za-z]:[\\/][\x20-\x7e]+[\\/]Source[\\/][\x20-\x7e]+\.(?:cpp|h|hpp|inl)\x00")
+# CyMCPSDK 0.8.0 tests redaction using a delimiter plus a synthetic string, not
+# key material. Approve only that published fixture's exact pinned bytes.
+PUBLIC_REDACTION_FIXTURES = {
+    'native/vendor/CyMCPSDK/tests/core_tests.cpp': '01ae1a919caf631d098ed064750f1a7f7b506dad00ee75f0acb8cfe19d52baba',
+}
 
 def git(*args):
     return subprocess.check_output(['git', *args])
@@ -30,6 +36,7 @@ def inspect(path,data):
     if b'\0' in data[:8192]:
         texts.append(b'\n'.join(s[::2] for s in re.findall(rb'(?:[\x20-\x7e]\x00){6,}',data)))
     for rule,pattern in [('Windows user profile path',PROFILE_PATH),('local project path',LOCAL_PROJECT),('private key',PRIVATE_KEY)]:
+        if rule == 'private key' and PUBLIC_REDACTION_FIXTURES.get(path) == hashlib.sha256(data).hexdigest():continue
         if any(pattern.search(t) for t in texts):issues.append(rule)
     if data.startswith(b'MZ') and NATIVE_SOURCE.search(data):issues.append('native diagnostic source path')
     return issues

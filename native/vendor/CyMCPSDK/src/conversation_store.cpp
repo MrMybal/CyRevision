@@ -1,4 +1,5 @@
 #include <cymcp/ai.hpp>
+#include <cymcp/insight.hpp>
 #include <fstream>
 #ifdef _WIN32
 #include <windows.h>
@@ -54,6 +55,7 @@ ConversationStore::ConversationStore(std::filesystem::path directory)
     private_directory(directory_);
 }
 void ConversationStore::save(const std::string& id, const Conversation& conversation) const {
+    CYMCP_INSIGHT_SCOPE("CyMCP.AI/ConversationStore::save");
     auto target = file_for(directory_, id);
     auto snapshot = conversation.checkpoint();
     auto bytes = snapshot.dump();
@@ -87,6 +89,7 @@ void ConversationStore::save(const std::string& id, const Conversation& conversa
 #endif
 }
 Json ConversationStore::load(const std::string& id) const {
+    CYMCP_INSIGHT_SCOPE("CyMCP.AI/ConversationStore::load");
     auto path = file_for(directory_, id);
     if (!std::filesystem::is_regular_file(path))
         throw Error("FileError", "Conversation checkpoint not found");

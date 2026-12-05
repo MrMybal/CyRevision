@@ -3,6 +3,14 @@
 #include <cymcp/http.hpp>
 #include <cymcp/changes.hpp>
 #include <cymcp/performance.hpp>
+#include <cymcp/insight.hpp>
+#ifdef CYMCP_HAS_CODE_MODE
+#include <cymcp/code_mode.hpp>
+#endif
+#if CYMCP_INSIGHT_ENABLED
+#include <CyInsightLib/CyInsight.hpp>
+#endif
+#include <fstream>
 #include <cstdlib>
 #include <cstring>
 #include <iostream>
@@ -38,6 +46,10 @@ struct Runtime {
     std::shared_ptr<ChangeFeed> changes;
     std::shared_ptr<PerformanceMonitor> performance;
     std::unique_ptr<ToolGateway> gateway;
+#ifdef CYMCP_HAS_CODE_MODE
+    std::unique_ptr<CodeModeGateway> code_gateway;
+#endif
+    std::shared_ptr<const Registry> exposed;
     std::unique_ptr<McpServer> mcp;
     std::unique_ptr<LocalHttpServer> http;
     ProviderRegistry providers;
@@ -58,6 +70,7 @@ struct Runtime {
     }
 
     Json host(const std::string& name,const Json& args,const CallContext& context,int phase) {
+        CYMCP_INSIGHT_SCOPE("CyRevision/HostCall");
         const auto ctx=Json{{"principal",context.principal},{"requestId",context.request_id}}.dump();
         const char* response=call(state,name.c_str(),args.dump().c_str(),ctx.c_str(),&context,phase);
         if(!response)throw Error("HostError","The application did not return a result.");
@@ -91,23 +104,62 @@ struct Runtime {
         }
         registry->add({"resources.read","Read a retained private result URI. Expired results fail; never re-run a mutation to recover one.",{{"type","object"},{"properties",{{"uri",{{"type","string"},{"maxLength",4096}}}}},{"required",{"uri"}},{"additionalProperties",false}},{{"type","object"}},true,[this](const Json& args,const CallContext& ctx){return resources->read(args.at("uri"),ctx);}});
         registry->add({"resources.grep","Search registered text snapshots literally, without filesystem traversal.",{{"type","object"},{"properties",{{"text",{{"type","string"},{"maxLength",4096}}},{"ignoreCase",{{"type","boolean"}}},{"cursor",{{"type","string"},{"maxLength",8192}}}}},{"required",{"text"}},{"additionalProperties",false}},{{"type","object"}},true,[this](const Json& args,const CallContext& ctx){return resources->grep(args.at("text"),args.value("ignoreCase",false),args.value("cursor",""),ctx);}});
-        ToolGatewayOptions go;go.inline_bytes=options.value("inlineBytes",16384u);go.resources=ro;gateway=std::make_unique<ToolGateway>(registry,go,resources);
+        ToolGatewayOptions go;go.inline_bytes=options.value("inlineBytes",16384u);go.page_size=options.value("pageSize",20u);go.resources=ro;
+        // This is host configuration, never an agent-selected file or URL. Indexing
+        // records metadata only; registered file contents are opened on first read.
+        for(const auto& item:options.value("documentation",Json::array())){
+            DocumentationLink link;link.id=item.at("id");link.title=item.at("title");link.uri=item.at("uri");
+            link.kind=item.value("kind","app");link.format=item.value("format","link");link.mime_type=item.value("mimeType","");
+            link.description=item.value("description","");link.language=item.value("language","");link.version=item.value("version","");go.documentation.push_back(link);
+            if(item.contains("resourcePath")){
+                const auto path=std::filesystem::u8path(item.at("resourcePath").get<std::string>());
+                const auto size=std::filesystem::file_size(path);if(size>16*1024*1024)throw Error("ResourceLimit","Documentation resource exceeds 16 MiB.");
+                struct Document {std::mutex mutex;std::shared_ptr<const std::string> bytes;};auto document=std::make_shared<Document>();
+                Resource resource;resource.uri=link.uri;resource.name=link.title;resource.description=link.description;resource.mime_type=link.mime_type.empty()?"text/plain":link.mime_type;resource.size=static_cast<std::size_t>(size);
+                resource.read=[path,size,document](std::size_t offset,std::size_t length,const CallContext& ctx){
+                    ctx.cancellation.check();std::lock_guard lock(document->mutex);
+                    if(!document->bytes){std::ifstream input(path,std::ios::binary);if(!input)throw Error("FileError","Cannot read configured documentation.");
+                        std::string bytes(static_cast<std::size_t>(size),'\0');input.read(bytes.data(),static_cast<std::streamsize>(size));
+                        if(static_cast<std::uintmax_t>(input.gcount())!=size||input.peek()!=std::char_traits<char>::eof())throw Error("ResourceChanged","Documentation changed; restart the runtime.");
+                        ctx.cancellation.check();document->bytes=std::make_shared<const std::string>(std::move(bytes));}
+                    return document->bytes->substr(std::min(offset,document->bytes->size()),length);
+                };resources->add(std::move(resource));
+            }
+        }
+        gateway=std::make_unique<ToolGateway>(registry,go,resources);
+        exposed=options.value("compactDiscovery",true)||!go.documentation.empty()?gateway->tools():registry;
+        if(options.value("codeMode",false)){
+#ifdef CYMCP_HAS_CODE_MODE
+            CodeModeOptions co;co.gateway=go; // One worker: application/UI handlers are sequential.
+            code_gateway=std::make_unique<CodeModeGateway>(registry,co,resources);exposed=code_gateway->tools();
+#else
+            throw Error("Unsupported","This runtime was built without Code Mode.");
+#endif
+        }
         McpServerOptions mo;mo.resources=resources;mo.changes=changes;mo.performance=performance;mo.cache_ttl=std::chrono::milliseconds(options.value("cacheTtlMs",30000));
-        const Registry& exposed=options.value("compactDiscovery",true)?*gateway->tools():*registry;
-        mcp=std::make_unique<McpServer>(exposed,"CyRevision",mo);
+        mcp=std::make_unique<McpServer>(*exposed,"CyRevision",mo);
     }
     std::shared_ptr<Conversation> conversation(){std::lock_guard lock(chat_mutex);if(!chat)throw Error("NotConnected","Connect a conversation first.");return chat;}
     ProviderConfig provider_config(const Json& request) {
         ProviderConfig config;config.api_key=request.value("apiKey","");config.settings=request.value("settings",Json::object());
         config.process.executable=std::filesystem::u8path(request.value("executable",""));config.process.cwd=std::filesystem::u8path(request.value("cwd",""));
         config.process.arguments=request.value("arguments",std::vector<std::string>{});
-        if(request.value("attachTools",true))config.tools=options.value("compactDiscovery",true)?gateway->tools():registry;
+        if(request.value("attachTools",true))config.tools=exposed;
         // Provider-native permissions never inherit business-operation grants.
         config.approvals=Policy::deny_all();return config;
     }
     Json request(const Json& request) {
+        CYMCP_INSIGHT_SCOPE("CyRevision/Request");
         auto ctx=CallContext{};ctx.principal="application";ctx.request_id=request.value("requestId",random_token(16));ctx.cancellation=cancellation.child();ctx.performance=performance;
         ctx.events=[this](const Event& e){emit(e);};const std::string command=request.at("command");
+        if(command=="capabilities")return {{"sdkVersion",version},{"codeModeAvailable",
+#ifdef CYMCP_HAS_CODE_MODE
+            true
+#else
+            false
+#endif
+        },{"codeMode",options.value("codeMode",false)},{"insightAvailable",bool(CYMCP_INSIGHT_ENABLED)}};
+        if(command=="tool")return exposed->invoke(request.at("name"),request.value("arguments",Json::object()),ctx);
         if(command=="describe")return request.contains("name")?registry->describe(request.at("name")):registry->describe();
         if(command=="invoke"){auto result=registry->invoke(request.at("name"),request.value("arguments",Json::object()),ctx);if(result.dump().size()>options.value("inlineBytes",16384u))return Json{{"resource",resources->store_json(result,ctx)}};return result;}
         if(command=="mcp")return mcp->handle(request.at("request"),ctx);
@@ -172,7 +224,7 @@ struct Runtime {
             auto startup=ctx.cancellation.child();startup.deadline=std::min(startup.deadline,Clock::now()+std::chrono::milliseconds(request.value("startupTimeoutMs",10000)));client->connect(startup);auto tools=client->list_tools(startup);auto allowed=request.at("allowedTools").get<std::vector<std::string>>();Json registered=Json::array();
             const auto list=tools.is_array()?tools:tools.value("tools",Json::array());
             for(const auto& tool:list){const auto name=tool.at("name").get<std::string>();if(std::find(allowed.begin(),allowed.end(),name)==allowed.end())continue;
-                const auto qualified="remote_"+sha256(id+"/"+name).substr(0,24);Operation op;op.name=qualified;op.description="Explicitly approved external tool: "+id+" / "+name;op.input_schema=tool.at("inputSchema");op.output_schema={{"type","object"}};op.read_only=tool.value("annotations",Json::object()).value("readOnlyHint",false);
+                const auto qualified="remote."+sha256(id+"/"+name).substr(0,24);Operation op;op.name=qualified;op.description="Explicitly approved external tool: "+id+" / "+name+". "+tool.value("description","");op.input_schema=tool.at("inputSchema");op.output_schema={{"type","object"}};op.read_only=tool.value("annotations",Json::object()).value("readOnlyHint",false);
                 op.handler=[client,name,this,qualified,timeout=request.value("toolTimeoutMs",60000)](const Json& args,const CallContext& context){host(qualified,args,context,2);auto cancellation=context.cancellation.child();cancellation.deadline=std::min(cancellation.deadline,Clock::now()+std::chrono::milliseconds(timeout));auto result=client->call_tool(name,args,cancellation);if(result.value("isError",false))throw Error("RemoteToolError","The external application reported a tool failure.");return result;};
                 registry->add(std::move(op));registered.push_back({{"name",qualified},{"readOnly",tool.value("annotations",Json::object()).value("readOnlyHint",false)},{"sourceName",name},{"server",id}});
             }
@@ -191,3 +243,27 @@ API char* cyrevision_cymcp_request(void* handle,const char* request){try{return 
 API int cyrevision_cymcp_cancelled(const CallContext* context){return context&&(context->cancellation.cancelled()||Clock::now()>=context->cancellation.deadline);}
 API void cyrevision_cymcp_free(char* value){std::free(value);}
 API void cyrevision_cymcp_destroy(void* handle){delete static_cast<Runtime*>(handle);}
+// The application starts one shared session before creating runtimes and stops
+// it after joining their workers. No DLL static owns a session.
+API int cyrevision_cymcp_features(){return
+#ifdef CYMCP_HAS_CODE_MODE
+    1 |
+#endif
+    (CYMCP_INSIGHT_ENABLED?2:0);}
+API void* cyrevision_cymcp_trace_start(const char* path){
+#if CYMCP_INSIGHT_ENABLED
+    try {const auto file=std::filesystem::u8path(path);private_directory(file.parent_path());
+        {auto output=open_private_output_file(file);}
+        auto session=std::make_unique<cyi::Session>();cyi::Config config;config.file=path;std::string error;
+        if(!session->Start(config,error))return nullptr;return session.release();}catch(...){return nullptr;}
+#else
+    (void)path;return nullptr;
+#endif
+}
+API void cyrevision_cymcp_trace_stop(void* handle){
+#if CYMCP_INSIGHT_ENABLED
+    if(handle){auto session=std::unique_ptr<cyi::Session>(static_cast<cyi::Session*>(handle));session->Stop();}
+#else
+    (void)handle;
+#endif
+}

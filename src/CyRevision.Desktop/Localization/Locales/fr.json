@@ -859,5 +859,8 @@
   "Downloading CyRevision update": "Téléchargement de la mise à jour CyRevision",
   "Downloading and verifying the signed release package…": "Téléchargement et vérification du paquet de release signé…",
   "CyRevision will close automatically when the verified package is ready.": "CyRevision se fermera automatiquement lorsque le paquet vérifié sera prêt.",
-  "Open CyInstaller": "Ouvrir CyInstaller"
+  "Open CyInstaller": "Ouvrir CyInstaller",
+  "Embedded Code Mode": "Code Mode embarqué",
+  "Documentation on demand": "Documentation à la demande",
+  "CyInsight application trace": "Trace applicative CyInsight"
 }

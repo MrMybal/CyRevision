@@ -1,6 +1,10 @@
 @PACKAGE_INIT@
 include(CMakeFindDependencyMacro)
 find_dependency(Threads)
+set(CyMCPSDK_INSIGHT_ENABLED @CYMCP_ENABLE_INSIGHT@)
+if(CyMCPSDK_INSIGHT_ENABLED)
+  find_dependency(CyInsightLib 0.1.1 CONFIG)
+endif()
 if(@CYMCP_BUILD_HTTP@)
   find_dependency(CURL)
 endif()

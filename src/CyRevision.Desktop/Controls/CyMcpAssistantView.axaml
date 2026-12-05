@@ -35,6 +35,9 @@
     <Expander Header="MCP and optimizations">
      <StackPanel Spacing="6">
       <CheckBox Content="Compact discovery" IsChecked="{Binding AiSdkCompactDiscovery}" />
+      <CheckBox Content="Embedded Code Mode" IsChecked="{Binding AiSdkCodeMode}" />
+      <CheckBox Content="Documentation on demand" IsChecked="{Binding AiSdkDocumentation}" />
+      <CheckBox Content="CyInsight application trace" IsChecked="{Binding AiSdkInsight}" />
       <CheckBox Content="Disk result spool" IsChecked="{Binding AiSdkDiskSpool}" />
       <CheckBox Content="Metadata-only metrics" IsChecked="{Binding AiSdkMetrics}" />
       <CheckBox Content="Change notifications" IsChecked="{Binding AiSdkNotifications}" />

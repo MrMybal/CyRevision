@@ -6,7 +6,7 @@
   </PropertyGroup>
   <Target Name="PrepareCyMcpRuntime" BeforeTargets="PrepareForBuild;GetCopyToOutputDirectoryItems" Condition="'$(DesignTimeBuild)' != 'true'">
     <ItemGroup>
-      <_CyMcpRuntime Include="$(CyMcpNativeRuntimeDirectory)/*.dll;$(CyMcpNativeRuntimeDirectory)/libCyRevision.CyMcpNative.so;$(CyMcpNativeRuntimeDirectory)/libCyRevision.CyMcpNative.dylib" />
+      <_CyMcpRuntime Include="$(CyMcpNativeRuntimeDirectory)/*.dll;$(CyMcpNativeRuntimeDirectory)/libCyRevision.CyMcpNative.so;$(CyMcpNativeRuntimeDirectory)/libCyRevision.CyMcpNative.dylib;$(CyMcpNativeRuntimeDirectory)/libCyInsightLib.so*;$(CyMcpNativeRuntimeDirectory)/libCyInsightLib*.dylib" />
       <_CyMcpRuntime Remove="@(_CyMcpRuntime)" Condition="!Exists('%(_CyMcpRuntime.Identity)')" />
       <_CyMcpLicense Include="$(CyMcpNativeRuntimeDirectory)/Licenses/*" />
       <Content Include="@(_CyMcpRuntime)">

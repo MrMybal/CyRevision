@@ -11,8 +11,8 @@
     </td>
     <td width="300" align="right" valign="top">
       <p><sub>Library license</sub><br><a href="LICENSE"><strong>MIT</strong></a></p>
-      <p><sub>Version</sub><br><a href="VERSION.md"><strong>0.7.5</strong></a><br><strong>IN DEVELOPMENT</strong></p>
-      <p><a href="https://github.com/MrMybal/CyMCPSDK/releases/tag/v0.5.6"><sub>Download Chat Lab · Windows x64</sub></a></p>
+      <p><sub>Version</sub><br><a href="VERSION.md"><strong>0.8.0</strong></a><br><strong>IN DEVELOPMENT</strong></p>
+      <p><a href="https://github.com/MrMybal/CyMCPSDK/releases/tag/v0.8.0"><sub>Download Chat Lab · Windows x64</sub></a></p>
     </td>
   </tr>
 </table>
@@ -23,7 +23,7 @@ A modular C++20 library for application developers who want AI agents to use the
 conversations inside the app, and connections to other applications' tools. It provides
 native SDK/MCP transports and an optional CyUI Markdown chat panel.
 
-> **IN DEVELOPMENT · 0.7.5**
+> **IN DEVELOPMENT · 0.8.0**
 >
 > The Windows chat example is available as a portable ZIP. The Linux windowed example builds
 > locally with SDL3; macOS packaging and dependency installation remain in progress.
@@ -45,7 +45,7 @@ from the configured provider. Credentials and model weights are supplied separat
 Chat Lab demonstrates streamed messages, Markdown/code/tables, attachments, cancellation,
 exact session reconnection and optional history. Its demonstration counter can be used by an
 AI or another MCP/SDK client. English is the default; French and five CyUI themes are available.
-Chat opens directly. **Settings** contains **Providers**, **Logs** and **Help**. Search the catalogue,
+Chat opens directly. **Settings** contains **Providers**, **Local MCP**, **Logs** and **Help**. Search the catalogue,
 read the session log as a table or raw JSONL, or open the offline manual. **F1** opens Help and
 **Close** returns to the conversation.
 See the [journal of a simulated model refusal](assets/screenshots/logs-en.png) and the [earlier capture of a real streamed Codex reply](assets/screenshots/chat-auto-en.png).
@@ -57,27 +57,46 @@ pre-fills conventional settings; remote APIs display their catalogue for an expl
 | CMake target | Purpose |
 | --- | --- |
 | `CyMCP::Core` | Typed operations, schemas, permission policies, cancellation and workers |
+| `CyMCP::CodeMode` | Optional embedded JavaScript orchestration, with no helper executable |
 | `CyMCP::Platform` | Child processes with structured arguments and owned-process cleanup |
 | `CyMCP::Http` | HTTP(S), streaming and authenticated loopback JSON server |
 | `CyMCP::MCP` | MCP tools over stdio and local HTTP JSON, server and client |
 | `CyMCP::AI` | Provider factories, CLI/ACP/API transports, conversations and tool exchanges |
 | `CyMCP::Local` | Local engine supervision and verified dependency downloads |
 | `CyMCP::ChatUI` | Optional asynchronous controller and native CyUI chat panel |
+| `CyMCP::Insight` | Optional shared CyInsightLib instrumentation policy |
 | `CyMCP::SDK` | SDK aggregate without graphical dependencies |
 
 Host policies can restrict operations or explicitly permit all registered actions. Native agent
 permissions remain separate. No Python runtime, AI CLI, inference engine, model, CUDA runtime
-or driver is bundled. Android is deferred.
+or driver is bundled. Android support is limited to Core and embedded Code Mode.
+
+Enable `CYMCP_BUILD_CODE_MODE=ON` to compose tool calls in a fresh embedded VM on
+Windows, Linux and Android. See the [Code Mode integration guide](Docs/CodeMode.md)
+for the C++ API, Chat Lab configuration and execution limits.
+
+For **Codex app-server**, enable `app_commands.code_mode` and `attach_to_ai`.
+For another **MCP-capable CLI**, enable `code_mode` and `mcp`, leave direct
+attachment off, and configure that CLI to connect to the app's MCP endpoint.
+The host executes `cy_tools_execute`; native CLI transport support remains separate.
+See [CLI/API routing](Docs/CodeMode.md#cli-and-api-connections) and the
+[configuration examples](examples/chat-code-mode.json).
 
 Large tool catalogues use on-demand discovery while keeping every command accessible.
+[Category discovery](Docs/ToolDiscovery.md) returns function counts and lets agents
+browse only the selected category.
+An [optional documentation index](Docs/DocumentationIndex.md) exposes AI-guide and
+application-manual links on demand, including CyDoc and other host-defined formats.
 Native MCP resources, private TTL caches and chunked results reduce traffic. Native resource
 grep and optional workspace ripgrep are described in the [optimization guide](Documentation/Documentation.html#/en/optimization).
+[Command result grep](Docs/ResultGrep.md) filters returned lines with context and
+pagination inside the SDK, without an external executable.
 
 ---
 
 ## Installation
 
-Download [Chat Lab 0.5.6 for Windows x64](https://github.com/MrMybal/CyMCPSDK/releases/download/v0.5.6/CyMCPSDK-ChatLab-0.5.6-windows-x64.zip).
+Download [Chat Lab 0.8.0 for Windows x64](https://github.com/MrMybal/CyMCPSDK/releases/download/v0.8.0/CyMCPSDK-ChatLab-0.8.0-windows-x64.zip).
 The release contains the chat example. Build the C++ SDK from source for integration into your own app.
 For Chat Lab, use Windows 10/11 x64, the Microsoft Visual C++ 2015–2022 x64 runtime and DX11
 (WARP fallback available). Keep `Documentation/`, `licenses/` and notices beside the executable.
@@ -94,6 +113,11 @@ select **Demo / Markdown (no AI)** there and choose **Connect / New chat**.
 Open [Documentation/Documentation.html](Documentation/Documentation.html#/en/quickstart)
 from a local checkout or package. Download the complete documentation folder; GitHub's HTML
 file viewer displays source, so it is not the manual reader. Reading locally needs no server or Node.js.
+The CyDoc 0.2.0 reader has English/French topic trees, section search and separate Chat Lab/SDK
+reading paths. Start with the [local demonstration](Documentation/Documentation.html#/en/quickstart/demo),
+the [C++ integration](Documentation/Documentation.html#/en/integration/build), or
+[connection troubleshooting](Documentation/Documentation.html#/en/troubleshooting/connection).
+**F1** opens the in-app Help panel; **Open full manual** opens the installed reader in the selected language.
 
 ## Source, build and required libraries
 
@@ -113,6 +137,11 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --config Release --parallel 4
 cmake --install build --config Release --prefix install
 ```
+
+Optional [CyInsightLib profiling (French guide)](Docs/Debugging.md) is enabled with
+`-DCYMCP_ENABLE_INSIGHT=ON` or the `insight` preset. The Windows build script accepts
+`-Insight`; set `CYMCP_TRACE_FILE` to capture the SDK and application in one `.cytrace`.
+The default build neither fetches nor links a profiling runtime.
 
 For the Windows chat example, place CyUI beside the SDK or pass its real path:
 
@@ -169,7 +198,7 @@ External engines, models and provider services retain their own terms.
 | [CyUI](https://github.com/MrMybal/CyUI), Dear ImGui, MD4C | [MIT notices](THIRD_PARTY_NOTICES.md) | Optional native UI/Markdown modules |
 | Lexilla/Scintilla lexers | [Permissive notices](THIRD_PARTY_NOTICES.md) | Optional CyUI code highlighting |
 | JetBrains Mono | [SIL OFL 1.1 notice](THIRD_PARTY_NOTICES.md) | Optional CyUI embedded font |
-| [CyDoc](https://github.com/MrMybal/CyDoc) 0.1.0 | [MIT](Documentation/DocData/CyDoc-MIT.txt) | Static documentation reader; not a native SDK dependency |
+| [CyDoc](https://github.com/MrMybal/CyDoc) 0.2.0 | [MIT](Documentation/DocData/CyDoc-MIT.txt) | Static documentation reader with images and graphs; not a native SDK dependency |
 | marked, PrismJS, esbuild | [MIT notices](THIRD_PARTY_NOTICES.md) | Documentation generation only |
 
 Retain the complete [third-party notices](THIRD_PARTY_NOTICES.md) and the `licenses/`
@@ -185,8 +214,8 @@ folder supplied with redistributed application builds. This table indexes their 
 <details>
 <summary><strong>AI Usage</strong></summary>
 
-- [Application integration prompt](Docs/IntegrationPrompt.fr.md) and [upgrade prompt](Docs/UpdatePrompt.fr.md) (French).
 - [Primary agent guide](Documentation/DocAI.md) — architecture, build and integration contracts.
+- [Application integration prompt](Docs/IntegrationPrompt.fr.md) and [upgrade prompt](Docs/UpdatePrompt.fr.md) (French).
 - [Detailed integration](Docs/Integration.md) — existing French developer reference.
 - [Provider profiles](Docs/Providers.md) — existing French transport reference.
 

@@ -2,6 +2,34 @@
 
 [Français](VERSION.fr.md) · [Manual](Documentation/Documentation.html#/en/overview)
 
+## 0.8.0 — Embedded Code Mode and targeted discovery
+
+- Add optional `CyMCP::CodeMode`: QuickJS-NG is linked into the application;
+  compose calls in a fresh VM on Windows, Linux and Android without a helper process.
+- Discover API categories with exact function counts and category-filtered pages.
+- Filter command results with native literal grep, context and retained-result
+  pagination. Follow the saved result instead of repeating an operation.
+- Optionally publish AI-guide and complete application-manual links on demand,
+  including CyDoc and other formats; no documentation body enters startup tools.
+- Support Code Mode through Codex dynamic tools or a CLI's native MCP connection.
+  Keep the original operation policies, schemas, cancellation and ownership checks.
+- Extend shared CyInsightLib 0.1.1 coverage to discovery, documentation, invocation
+  and the embedded bridge, using static labels without application contents.
+- Refresh the complete English/French offline manual and integration examples.
+  The Windows release contains only Chat Lab, its manual, configs and license notices.
+  Build the SDK from source; supply providers and models separately.
+
+## 0.7.6 — Shared CyInsightLib tracing
+
+- Instrument SDK modules and the three examples through one optional shared
+  CyInsightLib 0.1.1 runtime, pinned to its published GitHub revision.
+- Let the application own the capture session. Set `CYMCP_TRACE_FILE` to record
+  scopes, worker activity, counters, diagnostics and Chat Lab frames in a `.cytrace` file.
+- Keep tracing disabled by default, with no profiling runtime or network dependency.
+  Support explicit local source overrides and installed shared packages.
+- Export the common `CyMCP::Insight` policy and deploy the runtime and MIT notice
+  with instrumented Windows examples. Refresh the bilingual offline manual.
+
 ## 0.7.5 — Linux windowed Chat Lab
 
 - Add optional local MCP identity advertisements and bounded modern/legacy probes,
@@ -140,12 +168,13 @@ Optional checked host schema validators preserve full application contracts. Nat
   package on Windows/Linux x64. Additional GPU packages and HTTP Range resumption remain open.
 - Direct Chat Lab operation attachment is available for Codex and supported API transports;
   other CLIs use their native MCP settings. ACP filesystem/terminal services require host callbacks.
-- MCP tools support stdio and authenticated loopback HTTP JSON. Persistent subscriptions,
-  resources/prompts and progress notifications are not advertised.
-- Android is deferred. C++ source compatibility is evolving; no cross-compiler ABI is promised.
+- MCP tools and resources support stdio and authenticated loopback HTTP JSON. Modern
+  change subscriptions are optional; prompts and progress notifications are not advertised.
+- Android is validated for Core and embedded Code Mode. Other application modules remain
+  host-specific. C++ source compatibility is evolving; no cross-compiler ABI is promised.
 
 Report reproducible problems through the [issue tracker](https://github.com/MrMybal/CyMCPSDK/issues).
-No public binary release has been published for this version; build from source.
+Windows prereleases distribute the Chat Lab example only. Build the SDK from source.
 
 ## Earlier versions
 

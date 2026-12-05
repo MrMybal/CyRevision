@@ -279,7 +279,7 @@ bool Workspace::toolsView() {
                     command("SaveAiSdkSessionAsync","Save session");cyui::endSection();
                 }
                 if(cyui::beginSection("MCP and optimizations",false)) {
-                    fields({{"AiSdkCompactDiscovery","Compact discovery"},{"AiSdkDiskSpool","Disk result spool"},{"AiSdkMetrics","Metadata-only metrics"},{"AiSdkNotifications","Change notifications"},{"AiSdkResultTtlMs","Result retention (ms)"},{"AiSdkCacheTtlMs","Cache TTL (ms)"}});
+                    fields({{"AiSdkCompactDiscovery","Compact discovery"},{"AiSdkCodeMode","Embedded Code Mode"},{"AiSdkDocumentation","Documentation on demand"},{"AiSdkInsight","CyInsight application trace"},{"AiSdkDiskSpool","Disk result spool"},{"AiSdkMetrics","Metadata-only metrics"},{"AiSdkNotifications","Change notifications"},{"AiSdkResultTtlMs","Result retention (ms)"},{"AiSdkCacheTtlMs","Cache TTL (ms)"}});
                     cyui::textDim("Restart the SDK runtime to apply optimization changes.");
                     fields({{"AiSdkMemoryBytes","Memory result quota (bytes)"},{"AiSdkDiskBytes","Disk result quota (bytes)"},{"AiSdkChunkBytes","Resource chunk size (bytes)"}});
                     command("ShowAiSdkMetricsAsync","Show SDK metrics");

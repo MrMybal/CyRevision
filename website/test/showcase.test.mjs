@@ -22,9 +22,9 @@ test('complete translations, no placeholders, product identity and verified rele
   validateTranslations();const broken=structuredClone(copy);delete broken.fr['hero.body'];assert.throws(()=>validateTranslations(broken));
   broken.fr['hero.body']='';assert.throws(()=>validateTranslations(broken));
   assert.ok(Object.keys(copy.en).length>100);
-  assert.match(destinations.release,/CyRevision\/releases\/tag\/v0\.1\.38$/);
+  assert.match(destinations.release,/CyRevision\/releases\/tag\/v0\.1\.39$/);
   assert.equal(packages.length,2);assert.equal(new Set(packages.flatMap(p=>p.slice(1))).size,4);
-  assert.ok(packages.every(p=>p.slice(1).every(name=>name.includes('0.1.38'))));
+  assert.ok(packages.every(p=>p.slice(1).every(name=>name.includes('0.1.39'))));
   for(const locale of ['en','fr'])for(const [key,value]of Object.entries(copy[locale]))assert.ok(!/TODO|PLACEHOLDER|APP_NAME|lorem ipsum/i.test(value),key);
 });
 test('English prerender, landmarks, complete captures and local resources without JavaScript',async()=>{

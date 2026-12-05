@@ -1,10 +1,15 @@
 #include <cymcp/changes.hpp>
 #include <cymcp/core.hpp>
+#include <cymcp/insight.hpp>
 #include <cymcp/performance.hpp>
 #include <regex>
 #include <set>
 
 namespace cymcp {
+namespace {
+CYMCP_INSIGHT_COUNTER_DEFINE(insight_operations, "CyMCP.Operations", "calls");
+CYMCP_INSIGHT_COUNTER_DEFINE(insight_operation_errors, "CyMCP.OperationErrors", "errors");
+} // namespace
 Error::Error(std::string value, std::string message)
     : std::runtime_error(std::move(message)), code(std::move(value)) {}
 Error::Error(std::string value, std::string message, std::string native)
@@ -62,6 +67,7 @@ bool Policy::allows(const CallContext& c, const std::string& n, const Json& a) c
 }
 Registry::Registry(Policy policy) : policy_(std::move(policy)) {}
 Json dispatch_app(const Registry& registry, const Json& request, const CallContext& context) {
+    CYMCP_INSIGHT_SCOPE("CyMCP.Core/dispatch_app");
     if (!request.is_object() || !request.contains("method") || !request["method"].is_string())
         throw Error("InvalidRequest", "Object with method required");
     auto method = request["method"].get<std::string>();
@@ -99,6 +105,7 @@ void Registry::set_change_feed(std::shared_ptr<ChangeFeed> feed) {
     changes_ = std::move(feed);
 }
 void Registry::register_operation(Operation op, bool replace) {
+    CYMCP_INSIGHT_SCOPE("CyMCP.Core/Registry::register_operation");
     if (op.name.empty() || op.name.size() > 128 ||
         !std::regex_match(op.name, std::regex("[A-Za-z0-9_.-]+")) || !op.handler)
         throw Error("InvalidOperation", "Operation needs a portable name and handler");
@@ -151,6 +158,7 @@ Json Registry::describe() const {
     return *catalogue();
 }
 std::shared_ptr<const Json> Registry::catalogue() const {
+    CYMCP_INSIGHT_SCOPE("CyMCP.Core/Registry::catalogue");
     std::lock_guard lock(mutex_);
     if (!catalogue_) {
         Json result = Json::array();
@@ -194,6 +202,8 @@ std::uint64_t Registry::revision() const {
     return revision_;
 }
 Json Registry::invoke(const std::string& name, const Json& args, const CallContext& context) const {
+    CYMCP_INSIGHT_SCOPE("CyMCP.Core/Registry::invoke");
+    CYMCP_INSIGHT_COUNTER_ADD(insight_operations, 1);
     std::shared_ptr<const Operation> op;
     std::shared_ptr<PerformanceMonitor> monitor;
     {
@@ -227,7 +237,13 @@ Json Registry::invoke(const std::string& name, const Json& args, const CallConte
         span.finish("ok", &result);
         return result;
     } catch (const Error& error) {
+        CYMCP_INSIGHT_COUNTER_ADD(insight_operation_errors, 1);
+        CYMCP_INSIGHT_LOG(Warning, "CyMCP.Core", "Operation failed");
         span.finish(error.code);
+        throw;
+    } catch (...) {
+        CYMCP_INSIGHT_COUNTER_ADD(insight_operation_errors, 1);
+        CYMCP_INSIGHT_LOG(Error, "CyMCP.Core", "Operation raised an exception");
         throw;
     }
 }
@@ -237,6 +253,7 @@ Executor::Executor(std::size_t workers, std::size_t capacity) : capacity_(capaci
     try {
         for (std::size_t i = 0; i < workers; ++i)
             threads_.emplace_back([this] {
+                CYMCP_INSIGHT_THREAD_NAME("CyMCP.Executor");
                 while (true) {
                     std::function<void()> work;
                     {
@@ -248,6 +265,7 @@ Executor::Executor(std::size_t workers, std::size_t capacity) : capacity_(capaci
                         queue_.pop_front();
                     }
                     try {
+                        CYMCP_INSIGHT_SCOPE("CyMCP.Core/Executor::work");
                         work();
                     } catch (...) { /* work owns its error channel */
                     }

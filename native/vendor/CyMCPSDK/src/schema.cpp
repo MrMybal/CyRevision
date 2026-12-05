@@ -1,5 +1,6 @@
 #include <cmath>
 #include <cymcp/core.hpp>
+#include <cymcp/insight.hpp>
 #include <set>
 namespace cymcp {
 namespace {
@@ -218,6 +219,7 @@ void check_schema(const Json& s) {
     inspect(s, 0);
 }
 void validate(const Json& v, const Json& s) {
+    CYMCP_INSIGHT_SCOPE("CyMCP.Core/validate");
     check_schema(s);
     verify(v, s, "$", 0);
 }

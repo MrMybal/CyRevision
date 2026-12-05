@@ -1,6 +1,7 @@
 #include "mcp_headers.hpp"
 #include <charconv>
 #include <cymcp/changes.hpp>
+#include <cymcp/insight.hpp>
 #include <cymcp/mcp.hpp>
 #include <cymcp/performance.hpp>
 #include <limits>
@@ -184,6 +185,7 @@ std::shared_ptr<McpServer::ActiveCall> McpServer::reserve(const Json& request,
     return call;
 }
 Json McpServer::handle(const Json& request, const CallContext& input) {
+    CYMCP_INSIGHT_SCOPE("CyMCP.MCP/McpServer::handle");
     auto measured = input;
     if (!measured.performance)
         measured.performance = options_.performance;
@@ -269,6 +271,7 @@ Json McpServer::listen(const Json& id, const Json& params, const CallContext& c)
             {"result", {{"resultType", "complete"}, {"_meta", metadata}}}};
 }
 Json McpServer::dispatch(const Json& request, const CallContext& input) {
+    CYMCP_INSIGHT_SCOPE("CyMCP.MCP/McpServer::dispatch");
     PerformanceSpan span(input.performance, "mcp.server", metric_method(request), request);
     Json id = nullptr;
     if (!request.is_object() || request.value("jsonrpc", Json()) != "2.0" ||
@@ -1082,6 +1085,7 @@ Json McpClient::notification_status() const {
             {"revision", p.watch->epoch.load()}};
 }
 void McpClient::connect(const Cancellation& input) {
+    CYMCP_INSIGHT_SCOPE("CyMCP.MCP/McpClient::connect");
     auto cancel = input;
     if (cancel.deadline == Clock::time_point::max())
         cancel.deadline = Clock::now() + std::chrono::seconds(30);
@@ -1182,6 +1186,7 @@ Json McpClient::Impl::list_tools(const Cancellation& cancel) {
     throw Error("ResponseTooLarge", "Too many catalogue pages");
 }
 Json McpClient::call_tool(const std::string& name, const Json& args, const Cancellation& input) {
+    CYMCP_INSIGHT_SCOPE("CyMCP.MCP/McpClient::call_tool");
     auto& p = *impl_;
     std::lock_guard lock(p.mutex);
     if (!p.connected)
@@ -1259,6 +1264,7 @@ Json McpClient::list_resources(const Cancellation& cancel) {
     throw Error("ResponseTooLarge", "Too many resource pages");
 }
 Json McpClient::read_resource(const std::string& uri, const Cancellation& cancel) {
+    CYMCP_INSIGHT_SCOPE("CyMCP.MCP/McpClient::read_resource");
     auto& p = *impl_;
     std::lock_guard lock(p.mutex);
     if (!p.connected)

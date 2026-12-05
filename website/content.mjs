@@ -1,12 +1,12 @@
 // Maintained product copy. No runtime requests or repository metadata lookups.
 export const destinations = {
   repository: 'https://github.com/MrMybal/CyRevision',
-  release: 'https://github.com/MrMybal/CyRevision/releases/tag/v0.1.38',
-  checksums: 'https://github.com/MrMybal/CyRevision/releases/download/v0.1.38/SHA256SUMS.txt'
+  release: 'https://github.com/MrMybal/CyRevision/releases/tag/v0.1.39',
+  checksums: 'https://github.com/MrMybal/CyRevision/releases/download/v0.1.39/SHA256SUMS.txt'
 };
 export const packages = [
-  ['windows', 'CyRevision-0.1.38-win-x64-setup.exe', 'CyRevision-0.1.38-win-x64-portable.zip'],
-  ['linux64', 'CyRevision-0.1.38-linux-x64.deb', 'CyRevision-0.1.38-linux-x64-portable.zip']
+  ['windows', 'CyRevision-0.1.39-win-x64-setup.exe', 'CyRevision-0.1.39-win-x64-portable.zip'],
+  ['linux64', 'CyRevision-0.1.39-linux-x64.deb', 'CyRevision-0.1.39-linux-x64-portable.zip']
 ];
 export const media = [
   {id:'workspace', source:'docs/images/workspace-v2.png', width:1484, height:921},
@@ -19,12 +19,12 @@ export const copy = {
     'meta.title':'CyRevision — Git, assets and project recovery',
     'meta.description':'Explore CyRevision: Git and LFS history, asset comparisons, pull requests, CI, independent Sync and backup modes, and the complete local user guide.',
     'skip':'Skip to content', 'nav.label':'Main navigation', 'nav.features':'Workflows', 'nav.docs':'Documentation', 'nav.download':'Downloads', 'nav.language':'Language', 'nav.menu':'Open or close navigation',
-    'hero.status':'0.1.38 · Alpha', 'hero.title':'CyRevision', 'hero.lead':'Understand changes. Keep control of your projects.',
+    'hero.status':'0.1.39 · Alpha', 'hero.title':'CyRevision', 'hero.lead':'Understand changes. Keep control of your projects.',
     'hero.body':'Git and LFS history, code and asset comparisons, pull requests and CI in one project workspace. Choose synchronization or backups separately.',
     'hero.explore':'Explore the workflows', 'hero.guide':'Open the user guide',
     'hero.note':'Git: Beta. Native V2, Sync, Git + Sync, Lore, Backup and plugins: Alpha. Windows V2; Classic on Windows, Linux and macOS.',
     'shot.workspace.alt':'CyRevision dark Windows V2 interface showing AuroraFlight projects and a C++ change comparison.',
-    'shot.workspace.caption':'Real capture · Windows V2 0.1.32 · AuroraFlight sample project. Current release: 0.1.38.',
+    'shot.workspace.caption':'Real capture · Windows V2 0.1.32 · AuroraFlight sample project. Current release: 0.1.39.',
     'shot.history.alt':'Git history with commit list, selected revision files and a file difference in CyRevision.',
     'shot.history.caption':'Real capture · Windows V2 0.1.32 · Commit, file and difference panels in the sample project.',
     'shot.diff.alt':'CyRevision light interface comparing two INI configuration versions side by side with aligned lines.',
@@ -77,10 +77,10 @@ export const copy = {
     'manual.start':'Start here', 'manual.keys':'Keyboard and accessibility', 'manual.api':'Plugin API reference',
     'faq.title':'Before you start',
     'faq.q1':'Do I need GitHub?', 'faq.a1':'No. Local Git and LFS do not require a forge. GitHub or GitHub Enterprise is needed for the current PR/Actions integration, not for independent backups or local history.',
-    'faq.q2':'Is Native V2 available on every platform?', 'faq.a2':'Native V2 requires Windows 10/11 x64 and Direct3D 11. The Ubuntu 24.04 x64 package uses Classic Avalonia. Release 0.1.38 has no macOS or ARM64 package.',
+    'faq.q2':'Is Native V2 available on every platform?', 'faq.a2':'Native V2 requires Windows 10/11 x64 and Direct3D 11. The Ubuntu 24.04 x64 package uses Classic Avalonia. Release 0.1.39 has no macOS or ARM64 package.',
     'faq.q3':'Can I use Alpha features in production?', 'faq.a3':'The release is intended for testing and feedback. Features and storage formats may change. Keep independent backups and validate recovery before relying on an Alpha workflow.',
-    'faq.q4':'Does this page include an installer?', 'faq.a4':'No executable is bundled with this showcase. Download links lead to the verified public 0.1.38 release. Reading this page and the manual stays entirely local.',
-    'download.kicker':'PUBLISHED BUILDS', 'download.title':'Get CyRevision 0.1.38 Alpha.',
+    'faq.q4':'Does this page include an installer?', 'faq.a4':'No executable is bundled with this showcase. Download links lead to the verified public 0.1.39 release. Reading this page and the manual stays entirely local.',
+    'download.kicker':'PUBLISHED BUILDS', 'download.title':'Get CyRevision 0.1.39 Alpha.',
     'download.body':'Self-contained desktop packages include the .NET runtime. Install Git and Git LFS for Git workflows. Keep the complete portable folder, including Documentation, agents and runtime folders.',
     'platform.windows':'Windows x64 · Native V2 + Classic', 'platform.linux64':'Linux x64 · Classic', 'platform.linuxarm':'Linux ARM64 · Classic', 'platform.macintel':'macOS Intel · Classic', 'platform.macarm':'macOS Apple Silicon · Classic',
     'package.windows':'Windows installer', 'package.linux64':'DEB package', 'package.linuxarm':'DEB package', 'package.macintel':'DMG disk image', 'package.macarm':'DMG disk image', 'package.portable':'Portable archive',
@@ -94,12 +94,12 @@ export const copy = {
     'meta.title':'CyRevision — Git, assets et restauration de projets',
     'meta.description':'Découvrez CyRevision : historique Git et LFS, comparaisons d’assets, pull requests, CI, modes Sync et sauvegarde indépendants et guide utilisateur local complet.',
     'skip':'Aller au contenu', 'nav.label':'Navigation principale', 'nav.features':'Parcours', 'nav.docs':'Documentation', 'nav.download':'Téléchargements', 'nav.language':'Langue', 'nav.menu':'Ouvrir ou fermer la navigation',
-    'hero.status':'0.1.38 · Alpha', 'hero.title':'CyRevision', 'hero.lead':'Comprenez les changements. Gardez la maîtrise de vos projets.',
+    'hero.status':'0.1.39 · Alpha', 'hero.title':'CyRevision', 'hero.lead':'Comprenez les changements. Gardez la maîtrise de vos projets.',
     'hero.body':'Historique Git et LFS, comparaisons de code et d’assets, pull requests et CI dans un espace par projet. Activez séparément synchronisation et sauvegardes.',
     'hero.explore':'Découvrir les parcours', 'hero.guide':'Ouvrir le guide utilisateur',
     'hero.note':'Git : Bêta. Native V2, Sync, Git + Sync, Lore, Backup et plugins : Alpha. V2 Windows ; Classic sur Windows, Linux et macOS.',
     'shot.workspace.alt':'Interface sombre Windows V2 de CyRevision avec les projets AuroraFlight et une comparaison de changements C++.',
-    'shot.workspace.caption':'Capture réelle · Windows V2 0.1.32 · Projet d’exemple AuroraFlight. Version publiée actuelle : 0.1.38.',
+    'shot.workspace.caption':'Capture réelle · Windows V2 0.1.32 · Projet d’exemple AuroraFlight. Version publiée actuelle : 0.1.39.',
     'shot.history.alt':'Historique Git de CyRevision avec liste des commits, fichiers de la révision et différence du fichier sélectionné.',
     'shot.history.caption':'Capture réelle · Windows V2 0.1.32 · Panneaux de commits, fichiers et différences du projet d’exemple.',
     'shot.diff.alt':'Interface claire de CyRevision comparant deux versions INI côte à côte avec des lignes alignées.',
@@ -152,10 +152,10 @@ export const copy = {
     'manual.start':'Commencer ici', 'manual.keys':'Clavier et accessibilité', 'manual.api':'Référence de l’API des plugins',
     'faq.title':'Avant de commencer',
     'faq.q1':'Faut-il utiliser GitHub ?', 'faq.a1':'Non. Git et LFS locaux ne nécessitent pas de forge. GitHub ou GitHub Enterprise est nécessaire à l’intégration PR/Actions actuelle, pas aux sauvegardes indépendantes ni à l’historique local.',
-    'faq.q2':'Native V2 existe-t-il sur toutes les plateformes ?', 'faq.a2':'Native V2 nécessite Windows 10/11 x64 et Direct3D 11. Le paquet Ubuntu 24.04 x64 utilise Classic Avalonia. La version 0.1.38 ne propose aucun paquet macOS ou ARM64.',
+    'faq.q2':'Native V2 existe-t-il sur toutes les plateformes ?', 'faq.a2':'Native V2 nécessite Windows 10/11 x64 et Direct3D 11. Le paquet Ubuntu 24.04 x64 utilise Classic Avalonia. La version 0.1.39 ne propose aucun paquet macOS ou ARM64.',
     'faq.q3':'Puis-je utiliser les fonctions Alpha en production ?', 'faq.a3':'Cette version vise les essais et les retours. Fonctions et formats de stockage peuvent évoluer. Gardez des sauvegardes indépendantes et validez la récupération avant de dépendre d’un parcours Alpha.',
-    'faq.q4':'Cette page contient-elle un installateur ?', 'faq.a4':'Aucun exécutable n’est inclus dans cette vitrine. Les téléchargements mènent à la release publique 0.1.38 vérifiée. La lecture de cette page et du manuel reste entièrement locale.',
-    'download.kicker':'PAQUETS PUBLIÉS', 'download.title':'Obtenir CyRevision 0.1.38 Alpha.',
+    'faq.q4':'Cette page contient-elle un installateur ?', 'faq.a4':'Aucun exécutable n’est inclus dans cette vitrine. Les téléchargements mènent à la release publique 0.1.39 vérifiée. La lecture de cette page et du manuel reste entièrement locale.',
+    'download.kicker':'PAQUETS PUBLIÉS', 'download.title':'Obtenir CyRevision 0.1.39 Alpha.',
     'download.body':'Les paquets de bureau autonomes incluent le runtime .NET. Installez Git et Git LFS pour les parcours Git. Conservez le dossier portable complet avec Documentation, agents et runtimes.',
     'platform.windows':'Windows x64 · Native V2 + Classic', 'platform.linux64':'Linux x64 · Classic', 'platform.linuxarm':'Linux ARM64 · Classic', 'platform.macintel':'macOS Intel · Classic', 'platform.macarm':'macOS Apple Silicon · Classic',
     'package.windows':'Installateur Windows', 'package.linux64':'Paquet DEB', 'package.linuxarm':'Paquet DEB', 'package.macintel':'Image disque DMG', 'package.macarm':'Image disque DMG', 'package.portable':'Archive portable',

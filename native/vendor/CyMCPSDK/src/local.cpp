@@ -1,4 +1,5 @@
 #include <cstdlib>
+#include <cymcp/insight.hpp>
 #include <cymcp/local.hpp>
 #include <fstream>
 namespace cymcp {
@@ -36,6 +37,7 @@ LocalEngine::LocalEngine(LocalEngineOptions options)
     : impl_(std::make_unique<Impl>(std::move(options))) {}
 LocalEngine::~LocalEngine() = default;
 void LocalEngine::start(const CallContext& context) {
+    CYMCP_INSIGHT_SCOPE("CyMCP.Local/LocalEngine::start");
     auto& p = *impl_;
     std::lock_guard lock(p.mutex);
     if (p.process)
@@ -160,6 +162,7 @@ void LocalEngine::start(const CallContext& context) {
     }
 }
 void LocalEngine::stop() noexcept {
+    CYMCP_INSIGHT_SCOPE("CyMCP.Local/LocalEngine::stop");
     {
         std::lock_guard cancellation_lock(impl_->cancellation_mutex);
         impl_->startup_cancel.cancel();

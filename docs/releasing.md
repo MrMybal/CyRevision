@@ -11,11 +11,11 @@ Use the [CyInstaller integration guide](cyinstaller-integration.md) for the exac
 ## Build and validate locally
 
 ```powershell
-./scripts/build-release.ps1 -Version 0.1.38
+./scripts/build-release.ps1 -Version 0.1.39
 ```
 
 ```sh
-bash scripts/build-linux-release.sh 0.1.38 linux-x64
+bash scripts/build-linux-release.sh 0.1.39 linux-x64
 ```
 
 Use the target platform's pinned CyInstaller CLI/UI. Windows needs .NET 9, Visual Studio C++ desktop tools and CMake. Linux needs .NET 9, Node.js 22+, CMake/C++20, libcurl development files, dpkg-deb and .NET 8 for tests. Builders compile the pinned CyMCPSDK bridge and include its notices; native Windows builds validate the CyUI source snapshot. A fresh version/output directory is required. No signing key is used.

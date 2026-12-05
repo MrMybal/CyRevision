@@ -29,6 +29,13 @@ public sealed class CyMcpRuntime : IDisposable
     [DllImport(Library, CallingConvention=CallingConvention.Cdecl)] private static extern void cyrevision_cymcp_free(IntPtr json);
     [DllImport(Library, CallingConvention=CallingConvention.Cdecl)] private static extern void cyrevision_cymcp_destroy(IntPtr handle);
     [DllImport(Library, CallingConvention=CallingConvention.Cdecl)] private static extern int cyrevision_cymcp_cancelled(IntPtr context);
+    [DllImport(Library, CallingConvention=CallingConvention.Cdecl)] private static extern int cyrevision_cymcp_features();
+    [DllImport(Library, CallingConvention=CallingConvention.Cdecl)] private static extern IntPtr cyrevision_cymcp_trace_start([MarshalAs(UnmanagedType.LPUTF8Str)]string path);
+    [DllImport(Library, CallingConvention=CallingConvention.Cdecl)] private static extern void cyrevision_cymcp_trace_stop(IntPtr session);
+    private static readonly object TraceLock = new();
+    private static IntPtr _traceSession;
+    private static int _traceUsers;
+    private bool _ownsTrace;
     private readonly HostCall _hostCall;
     private readonly HostFree _hostFree;
     private readonly HostEvent _hostEvent;
@@ -48,10 +55,31 @@ public sealed class CyMcpRuntime : IDisposable
         configuration["accessProfile"] = engine.Permissions.AccessProfile.Id();
         configuration["privateDirectory"]=engine.PrivateData;
         configuration["spoolDirectory"]??=Path.Combine(engine.PrivateData,"results");
+        configuration["documentationEnabled"]??=true;
+        if(configuration["documentationEnabled"]?.GetValue<bool>()==true && configuration["documentation"] is null)
+            configuration["documentation"]=CyMcpDocumentation.DefaultEntries();
+        if(configuration["documentationEnabled"]?.GetValue<bool>()==false)configuration["documentation"]=new JsonArray();
         if(configuration["performance"]?.GetValue<bool>()==true)configuration["performanceFile"]??=Path.Combine(engine.PrivateData,"performance.jsonl");
-        try{_handle=cyrevision_cymcp_create(JsonSerializer.Serialize(engine.Catalogue,JsonOptions),configuration.ToJsonString(),IntPtr.Zero,_hostCall,_hostFree,_hostEvent);}
+        try{
+            int features=cyrevision_cymcp_features();
+            configuration["codeMode"]??=(features&1)!=0;
+            if(configuration["codeMode"]?.GetValue<bool>()==true && (features&1)==0)
+                throw new AutomationException("Unsupported","This runtime was built without Code Mode. Build with CYMCP_BUILD_CODE_MODE=ON or disable codeMode.");
+            bool insight=configuration["insight"]?.GetValue<bool>()==true;
+            if(insight&&(features&2)==0)throw new AutomationException("Unsupported","Tracing requires a runtime built with CYMCP_ENABLE_INSIGHT=ON.");
+            lock(TraceLock){
+                    // A single application session spans all native runtimes. Only
+                    // the first owner selects the private output location.
+                    if(insight&&_traceSession==IntPtr.Zero){Directory.CreateDirectory(engine.PrivateData);_traceSession=cyrevision_cymcp_trace_start(Path.Combine(engine.PrivateData,"application.cytrace"));
+                        if(_traceSession==IntPtr.Zero)throw new AutomationException("TraceFailed","Cannot start the application trace session.");}
+                    _traceUsers++;_ownsTrace=true;
+            }
+            _handle=cyrevision_cymcp_create(JsonSerializer.Serialize(engine.Catalogue,JsonOptions),configuration.ToJsonString(),IntPtr.Zero,_hostCall,_hostFree,_hostEvent);
+            if(_handle==IntPtr.Zero)throw new AutomationException("RuntimeConfiguration","CyMCPSDK rejected its registry or options.");
+        }
         catch(DllNotFoundException){throw new AutomationException("RuntimeMissing","Build the CyMCPSDK runtime with scripts/build-cymcp.ps1 (Windows) or scripts/build-cymcp.sh before using this feature.");}
-        if(_handle==IntPtr.Zero)throw new AutomationException("RuntimeConfiguration","CyMCPSDK rejected its registry or options.");
+        catch(EntryPointNotFoundException){ReleaseTrace();throw new AutomationException("RuntimeMissing","The native bridge is older than this application. Rebuild it with scripts/build-cymcp.ps1 or scripts/build-cymcp.sh.");}
+        catch{ReleaseTrace();throw;}
     }
 
     private IntPtr CallHost(IntPtr state,IntPtr operation,IntPtr arguments,IntPtr context,IntPtr cancellation,int phase)
@@ -103,7 +131,9 @@ public sealed class CyMcpRuntime : IDisposable
         if(_handle==IntPtr.Zero)return;
         // Callers first await their running requests. Native destruction stops only owned services.
         cyrevision_cymcp_destroy(_handle);_handle=IntPtr.Zero;
+        ReleaseTrace();
         GC.KeepAlive(_hostCall);GC.KeepAlive(_hostFree);GC.KeepAlive(_hostEvent);
         _requests.Dispose();
     }
+    private void ReleaseTrace(){lock(TraceLock){if(!_ownsTrace)return;_ownsTrace=false;if(--_traceUsers==0){cyrevision_cymcp_trace_stop(_traceSession);_traceSession=IntPtr.Zero;}}}
 }

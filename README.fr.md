@@ -14,8 +14,8 @@
     </td>
     <td width="300" align="right" valign="top">
       <p><sub>Licence de l’application</sub><br><a href="LICENSE"><strong>AGPL-3.0</strong></a></p>
-      <p><sub>Version</sub><br><a href="docs/release-0.1.38.fr.md"><strong>0.1.38</strong></a><br><strong>ALPHA</strong></p>
-      <p><a href="https://github.com/MrMybal/CyRevision/releases/tag/v0.1.38"><strong>Télécharger CyRevision</strong></a><br><sub>Windows x64 · Linux x64</sub></p>
+      <p><sub>Version</sub><br><a href="docs/release-0.1.39.fr.md"><strong>0.1.39</strong></a><br><strong>ALPHA</strong></p>
+      <p><a href="https://github.com/MrMybal/CyRevision/releases/tag/v0.1.39"><strong>Télécharger CyRevision</strong></a><br><sub>Windows x64 · Linux x64</sub></p>
     </td>
   </tr>
 </table>
@@ -24,13 +24,13 @@
 
 Client de révision, de synchronisation et de sauvegarde pour les projets lourds, notamment les productions Unreal Engine. Utilisez Git et Git LFS en local, examinez les changements et les pull requests, puis activez les services indépendants de sauvegarde ou d’échange entre pairs lorsque le projet en a besoin. GitHub est facultatif.
 
-> **ALPHA · 0.1.38**
+> **ALPHA · 0.1.39**
 >
-> Version publiée pour les essais et les retours ; certaines fonctions, interfaces et formats de stockage peuvent encore évoluer. Les fonctions Git sont en **Bêta** ; Native V2, Sync, Git + Sync, Lore, Backup et les plugins restent en **Alpha**. Conservez des sauvegardes indépendantes et testez la restauration avant un usage en production. Consultez les [notes de version et limites documentées](docs/release-0.1.38.fr.md).
+> Version publiée pour les essais et les retours ; certaines fonctions, interfaces et formats de stockage peuvent encore évoluer. Les fonctions Git sont en **Bêta** ; Native V2, Sync, Git + Sync, Lore, Backup et les plugins restent en **Alpha**. Conservez des sauvegardes indépendantes et testez la restauration avant un usage en production. Consultez les [notes de version et limites documentées](docs/release-0.1.39.fr.md).
 
 [![CyRevision Windows V2 avec projets regroupés, préparation des changements et comparaison C++ avec coloration syntaxique](docs/images/workspace-v2.png)](docs/images/workspace-v2.png)
 
-Ces captures présentent l’interface Windows V2 enregistrée en version 0.1.32 avec le projet d’exemple AuroraFlight. La version publiée actuelle est la 0.1.38 ; Classic Avalonia reste disponible sur Windows, Linux et macOS.
+Ces captures présentent l’interface Windows V2 enregistrée en version 0.1.32 avec le projet d’exemple AuroraFlight. La version publiée actuelle est la 0.1.39 ; Classic Avalonia reste disponible sur Windows, Linux et macOS.
 
 ## À propos de CyRevision
 
@@ -72,24 +72,24 @@ Les différences textuelles proposent des vues unifiées ou côte à côte. Les 
 
 ## Installation
 
-[Téléchargez la release 0.1.38 Alpha](https://github.com/MrMybal/CyRevision/releases/tag/v0.1.38). Les paquets de bureau sont autonomes : ni le SDK ni le runtime .NET ne sont nécessaires pour les utiliser.
+[Téléchargez la release 0.1.39 Alpha](https://github.com/MrMybal/CyRevision/releases/tag/v0.1.39). Les paquets de bureau sont autonomes : ni le SDK ni le runtime .NET ne sont nécessaires pour les utiliser.
 
 **Paquets disponibles** : cette release fournit Windows x64 et Ubuntu 24.04 Linux x64. macOS et Linux ARM64 restent des cibles source ; aucun nouveau paquet n’est fourni pour ces plateformes.
 
 | Plateforme | Paquets publiés | Démarrage |
 | --- | --- | --- |
-| Windows 10/11 x64 · Direct3D 11 pour V2 | [Installateur hors ligne](https://github.com/MrMybal/CyRevision/releases/download/v0.1.38/CyRevision-0.1.38-win-x64-setup.exe) · [ZIP portable](https://github.com/MrMybal/CyRevision/releases/download/v0.1.38/CyRevision-0.1.38-win-x64-portable.zip) | Lancer `CyRevision.Native.exe` ; `CyRevision.Desktop.exe --classic` pour Classic. |
-| Ubuntu 24.04 Linux x64 | [Installateur hors ligne](https://github.com/MrMybal/CyRevision/releases/download/v0.1.38/CyRevision-0.1.38-linux-x64-setup.run) · [Paquet Debian](https://github.com/MrMybal/CyRevision/releases/download/v0.1.38/CyRevision-0.1.38-linux-x64.deb) · [ZIP portable](https://github.com/MrMybal/CyRevision/releases/download/v0.1.38/CyRevision-0.1.38-linux-x64-portable.zip) | Lancer le setup ou installer le `.deb` téléchargé avec `sudo apt install ./FICHIER.deb` ; portable : `./CyRevision.Desktop`. |
+| Windows 10/11 x64 · Direct3D 11 pour V2 | [Installateur hors ligne](https://github.com/MrMybal/CyRevision/releases/download/v0.1.39/CyRevision-0.1.39-win-x64-setup.exe) · [ZIP portable](https://github.com/MrMybal/CyRevision/releases/download/v0.1.39/CyRevision-0.1.39-win-x64-portable.zip) | Lancer `CyRevision.Native.exe` ; `CyRevision.Desktop.exe --classic` pour Classic. |
+| Ubuntu 24.04 Linux x64 | [Installateur hors ligne](https://github.com/MrMybal/CyRevision/releases/download/v0.1.39/CyRevision-0.1.39-linux-x64-setup.run) · [Paquet Debian](https://github.com/MrMybal/CyRevision/releases/download/v0.1.39/CyRevision-0.1.39-linux-x64.deb) · [ZIP portable](https://github.com/MrMybal/CyRevision/releases/download/v0.1.39/CyRevision-0.1.39-linux-x64-portable.zip) | Lancer le setup ou installer le `.deb` téléchargé avec `sudo apt install ./FICHIER.deb` ; portable : `./CyRevision.Desktop`. |
 
 1. Choisissez le paquet adapté à votre plateforme. Gardez le dossier portable **complet**, notamment `Documentation`, plugins, agents et dossiers de runtime.
 2. Installez/extrayez l’application et ouvrez un dépôt, clonez-en un, créez-en un ou ajoutez un dossier.
 3. Choisissez le mode du projet et activez seulement les services nécessaires.
 
-Git et Git LFS sont nécessaires aux parcours Git. Syncthing sert uniquement aux modes Sync ; les releases incluent ses runtimes officiels. WireGuard et les outils des fournisseurs/éditeurs ne sont requis que pour leurs intégrations. Consultez les [sommes SHA-256 publiées](https://github.com/MrMybal/CyRevision/releases/download/v0.1.38/SHA256SUMS.txt) et les [limites des paquets et de leur signature](docs/release-0.1.38.fr.md#migration-et-limites). Pour les prochaines versions, utilisez **Aide > Rechercher des mises à jour**.
+Git et Git LFS sont nécessaires aux parcours Git. Syncthing sert uniquement aux modes Sync ; les releases incluent ses runtimes officiels. WireGuard et les outils des fournisseurs/éditeurs ne sont requis que pour leurs intégrations. Consultez les [sommes SHA-256 publiées](https://github.com/MrMybal/CyRevision/releases/download/v0.1.39/SHA256SUMS.txt) et les [limites des paquets et de leur signature](docs/release-0.1.39.fr.md#migration-et-limites). Pour les prochaines versions, utilisez **Aide > Rechercher des mises à jour**.
 
 CyInstaller vérifie les releases de **MrMybal/CyRevision par HTTPS et SHA-256**. Cette distribution déclare `signing.mode: github` ; elle n’a ni signature indépendante de l’éditeur ni signature Windows Authenticode. Toutes les mises à jour utilisent le moteur `_cyinstall/` de cette installation ou copie portable. Configuration, données, cache et journaux portables restent dans `UserData/` ; conservez le dossier extrait complet et utilisez `*-portable.zip`, pas `*-portable-payload.zip`.
 
-Les paquets 0.1.38 corrigés proposent un dossier de programme nommé **CyRevision**, en conservant son emplacement parent, et permettent de choisir une autre destination accessible en écriture. Les raccourcis et l’entrée de désinstallation affichent **CyRevision**. Les installations existantes gardent leur dossier enregistré, y compris un ancien emplacement `CyRevision-CyInstaller` ; corriger le chemin par défaut ne les déplace pas et ne crée pas de nouvelle version applicative. Pour changer cet emplacement, sauvegardez les données hors du programme, désinstallez en conservant configuration/données, puis réinstallez dans le dossier vide souhaité. Ne renommez pas un dossier installé et ne modifiez pas son reçu.
+Les paquets 0.1.39 corrigés proposent un dossier de programme nommé **CyRevision**, en conservant son emplacement parent, et permettent de choisir une autre destination accessible en écriture. Les raccourcis et l’entrée de désinstallation affichent **CyRevision**. Les installations existantes gardent leur dossier enregistré, y compris un ancien emplacement `CyRevision-CyInstaller` ; corriger le chemin par défaut ne les déplace pas et ne crée pas de nouvelle version applicative. Pour changer cet emplacement, sauvegardez les données hors du programme, désinstallez en conservant configuration/données, puis réinstallez dans le dossier vide souhaité. Ne renommez pas un dossier installé et ne modifiez pas son reçu.
 
 Pour migrer depuis l’ancien updater, préservez configuration/données et fermez ses processus. Si le dossier normal du programme est occupé, utilisez son désinstalleur vérifié avant le setup CyInstaller de confiance ; n’ajoutez pas de suffixe d’installeur pour contourner ce refus. Extrayez plutôt un portable non géré dans un dossier distinct. Les emplacements installés des données/réglages et les projets externes restent identiques. Une ancienne copie privée CyInstaller sous Ed25519/racine ne peut revenir au mode GitHub par mise à jour ordinaire : gardez une sauvegarde, désinstallez seulement le programme en conservant les données puis effectuez une installation neuve explicite. Voir [migration et récupération](docs/cyinstaller-integration.md).
 
@@ -163,19 +163,19 @@ Ouvrez `CyRevision.sln` dans Rider ou un autre IDE .NET. Les outils d’IDE Aval
 
 Lancez `artifacts/native-v2/CyRevision.Native.exe`. L’instantané CyUI épinglé et Dear ImGui sont inclus dans `native/vendor` ; le script télécharge un en-tête nlohmann/json dont la somme est vérifiée. Seuls les modules natifs choisis sont liés ; audio, CEF et démonstration sont désactivés.
 
-CyMCPSDK 0.7.5 est épinglé dans `native/cymcp.lock.json` ; les scripts compilent Core, Platform, Http, MCP et AI et distribuent leurs licences. CMake 3.24+ et C++20 sont nécessaires. Linux/macOS exigent aussi les fichiers de développement libcurl ; lancez `bash scripts/build-cymcp.sh` avant un build de développement Classic/CLI direct. Les scripts complets de paquetage effectuent cette étape automatiquement.
+CyMCPSDK 0.8.0 est épinglé dans `native/cymcp.lock.json` ; les scripts compilent Core, Platform, Http, MCP et AI et distribuent leurs licences. Le Code Mode embarqué optionnel, le grep natif, les catégories, la documentation à la demande et les traces CyInsight sont décrits dans [le guide d’intégration](docs/cymcp-080-integration.md). CMake 3.24+, C++20 et C11 (Code Mode) sont nécessaires. Linux/macOS exigent aussi les fichiers de développement libcurl ; lancez `bash scripts/build-cymcp.sh` avant un build de développement Classic/CLI direct. Les scripts complets de paquetage effectuent cette étape automatiquement.
 
 ### Construire les paquets et le manuel
 
 ~~~powershell
-./scripts/build-release.cmd 0.1.38
+./scripts/build-release.cmd 0.1.39
 ~~~
 
 ~~~sh
-bash scripts/build-linux-release.sh 0.1.38 linux-x64
-bash scripts/build-linux-release.sh 0.1.38 linux-arm64
-bash scripts/build-macos-release.sh 0.1.38 osx-x64
-bash scripts/build-macos-release.sh 0.1.38 osx-arm64
+bash scripts/build-linux-release.sh 0.1.39 linux-x64
+bash scripts/build-linux-release.sh 0.1.39 linux-arm64
+bash scripts/build-macos-release.sh 0.1.39 osx-x64
+bash scripts/build-macos-release.sh 0.1.39 osx-arm64
 ~~~
 
 Lancez le paquetage sur le système correspondant. Les [instructions de release](docs/releasing.md) décrivent les installateurs et la CI. `scripts/publish.ps1` et `scripts/publish.sh` fournissent les commandes de publication pour le développement.
@@ -205,7 +205,9 @@ node --test .CyDocBuild/test/*.test.mjs
 | [Inter](https://github.com/rsms/inter) | [SIL OFL-1.1](https://github.com/rsms/inter/blob/master/LICENSE.txt) | Police fournie via Avalonia.Fonts.Inter ; licence distincte de celle du framework. |
 | [SkiaSharp](https://github.com/mono/SkiaSharp) | [MIT](https://github.com/mono/SkiaSharp/blob/main/LICENSE.txt), avec notices Skia/composants natifs | Comparaison d’images/assets et rendu Classic. Conserver les notices des composants natifs. |
 | [CyUI 1.3.0](https://github.com/MrMybal/CyUI) | [MIT](native/vendor/CyUI/LICENSE) | Interface Windows V2 modulaire ; l’accès aux sources nécessite actuellement une autorisation. |
-| [CyMCPSDK 0.7.5](https://github.com/MrMybal/CyMCPSDK) | [MIT](native/vendor/CyMCPSDK/LICENSE) | Modules Core, Platform, Http, MCP et AI compilés depuis un snapshot épinglé ; registre assistant/CLI/MCP. |
+| [CyMCPSDK 0.8.0](https://github.com/MrMybal/CyMCPSDK) | [MIT](native/vendor/CyMCPSDK/LICENSE) | Modules Core, Platform, Http, MCP et AI compilés depuis un snapshot épinglé ; registre assistant/CLI/MCP. |
+| [QuickJS-NG 0.18.0](https://github.com/quickjs-ng/quickjs) | [MIT](https://github.com/quickjs-ng/quickjs/blob/d7215b0ad3fc2c562e8317fd9bca058fd4863804/LICENSE) | Code Mode embarqué statiquement, optionnel ; sa licence est distribuée si activé. |
+| [CyInsightLib 0.1.1](https://github.com/MrMybal/CyInsightLib) | [MIT](native/vendor/CyMCPSDK/third_party/cyinsightlib/LICENSE) | Runtime partagé de traces, optionnel ; session applicative et noms statiques. |
 | [Dear ImGui](https://github.com/ocornut/imgui) | [MIT](native/vendor/CyUI/third_party/imgui/LICENSE.txt) ; [choix MIT / domaine public pour stb](native/vendor/CyUI/THIRD_PARTY_NOTICES.md) | Interface native et composants stb inclus. |
 | [ImGuiColorTextEdit](https://github.com/goossens/ImGuiColorTextEdit) | [MIT](native/vendor/CyUI/third_party/texteditor/LICENSE) | Éditeur optionnel choisi par le module CodeEditor de V2. |
 | [Lexilla / Scintilla / SciTE](https://github.com/ScintillaOrg/lexilla) | [Conditions permissives de type HPND](native/vendor/CyUI/third_party/lexilla/License.txt) | Moteurs syntaxiques, en-têtes publics et mots-clés ; aucune interface Scintilla n’est liée. |
@@ -243,7 +245,7 @@ Ce tableau indexe les composants principaux sans remplacer leurs notices transit
 ## Références et liens
 
 - [Vitrine de l’application](https://mrmybal.github.io/CyRevision/?lang=fr) · [Manuel français](https://mrmybal.github.io/CyRevision/manual/Documentation.html#/fr/getting-started) · [English manual](https://mrmybal.github.io/CyRevision/manual/Documentation.html#/en/getting-started).
-- [Release 0.1.38](https://github.com/MrMybal/CyRevision/releases/tag/v0.1.38) · [Sommes SHA-256](https://github.com/MrMybal/CyRevision/releases/download/v0.1.38/SHA256SUMS.txt) · [Suivi des problèmes](https://github.com/MrMybal/CyRevision/issues).
+- [Release 0.1.39](https://github.com/MrMybal/CyRevision/releases/tag/v0.1.39) · [Sommes SHA-256](https://github.com/MrMybal/CyRevision/releases/download/v0.1.39/SHA256SUMS.txt) · [Suivi des problèmes](https://github.com/MrMybal/CyRevision/issues).
 - [Architecture](docs/architecture.md) · [Modèle de sécurité](docs/security.md) · [Serveur/API](docs/server-api.md) · [Configuration du serveur Linux](docs/linux-server.md).
 - [Compagnon Unreal](plugins/CyRevisionUnreal/README.md) · [Compagnon Unity](plugins/CyRevisionUnity/README.md) · [Compagnon Godot](plugins/CyRevisionGodot/README.md).
-- [Paquetage des releases](docs/releasing.md) · [Notes de version françaises](docs/release-0.1.38.fr.md) · [English version notes](docs/release-0.1.38.md).
+- [Paquetage des releases](docs/releasing.md) · [Notes de version françaises](docs/release-0.1.39.fr.md) · [English version notes](docs/release-0.1.39.md).

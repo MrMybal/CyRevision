@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <cymcp/context.hpp>
+#include <cymcp/insight.hpp>
 #include <cymcp/performance.hpp>
 namespace cymcp {
 ContextWindow::ContextWindow(ContextOptions o) : options_(std::move(o)) {
@@ -11,6 +12,7 @@ void ContextWindow::reset() {
     summary_.clear();
 }
 ContextProjection ContextWindow::project(const Json& history, const CallContext& c) {
+    CYMCP_INSIGHT_SCOPE("CyMCP.AI/ContextWindow::project");
     c.cancellation.check();
     if (!history.is_array())
         throw Error("InvalidParameters", "Context history must be an array");

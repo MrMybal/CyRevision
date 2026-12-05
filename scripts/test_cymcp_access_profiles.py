@@ -105,12 +105,12 @@ def run(app, cli, probe, hub=None):
                 raw = response.read().decode()
                 metadata = json.loads(raw)
                 check(response.headers.get("Cache-Control") == "no-store", "public MCP identity is never cached")
-            check(metadata == dict(protocol="mcp", path="/mcp", name="CyRevision", version="0.7.5", requiresToken=protected),
+            check(metadata == dict(protocol="mcp", path="/mcp", name="CyRevision", version="0.8.0", requiresToken=protected),
                   "public MCP advertisement matches the active profile without exposing tools or secrets")
             check(not descriptor["token"] or descriptor["token"] not in raw, "public advertisement excludes the private token")
             result = subprocess.run([str(probe), url + "/mcp"], capture_output=True, text=True, timeout=10, check=True)
             found = json.loads(result.stdout)
-            check(found["name"] == "CyRevision" and found["version"] == "0.7.5" and (not protected or found["advertised"]) and
+            check(found["name"] == "CyRevision" and found["version"] == "0.8.0" and (not protected or found["advertised"]) and
                   found["status"] == ("authentication_required" if protected else "active"),
                   "source-built probe_local_mcp identifies CyRevision and its authentication state")
         def hub_discovery(descriptor, protected):
@@ -139,7 +139,7 @@ def run(app, cli, probe, hub=None):
             descriptor = start(); check(not descriptor["token"] and descriptor["url"].startswith("http://127.0.0.1:"), "Free uses tokenless IPv4 loopback")
             discovery(descriptor, False); hub_discovery(descriptor, False)
             mcp = Mcp(value("AiSdkMcpUrl")); initialized = mcp.initialize()
-            check(initialized["result"]["serverInfo"] == dict(name="CyRevision", version="0.7.5"), "advertised identity matches MCP server identity")
+            check(initialized["result"]["serverInfo"] == dict(name="CyRevision", version="0.8.0"), "advertised identity matches MCP server identity")
             sdk_request = urllib.request.Request(mcp.url, data=b'{"method":"describe"}', headers={"Content-Type": "application/json"})
             try: urllib.request.urlopen(sdk_request, timeout=5); rejected = False
             except urllib.error.HTTPError as error: rejected = error.code == 400

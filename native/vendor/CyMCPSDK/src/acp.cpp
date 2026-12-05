@@ -1,5 +1,6 @@
 #include "provider_error.hpp"
 #include <cymcp/ai.hpp>
+#include <cymcp/insight.hpp>
 #include <set>
 namespace cymcp {
 namespace {
@@ -342,6 +343,7 @@ ProviderCapabilities AcpProvider::capabilities() const {
             true};
 }
 void AcpProvider::connect(const CallContext& input) {
+    CYMCP_INSIGHT_SCOPE("CyMCP.AI/AcpProvider::connect");
     auto& p = *impl_;
     std::lock_guard lock(p.mutex);
     auto context = p.begin(input, p.options.connect_timeout);
@@ -449,6 +451,7 @@ Session AcpProvider::start_session(std::string model, std::string resume, const 
                           context);
 }
 ChatResult AcpProvider::send(Session& session, Json& messages, const CallContext& input) {
+    CYMCP_INSIGHT_SCOPE("CyMCP.AI/AcpProvider::send");
     auto& p = *impl_;
     std::lock_guard lock(p.mutex);
     auto context = p.begin(input, p.options.turn_timeout);

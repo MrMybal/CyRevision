@@ -316,6 +316,8 @@ std::string platform_id() {
     std::string os = "windows";
 #elif defined(__APPLE__)
     std::string os = "macos";
+#elif defined(__ANDROID__)
+    std::string os = "android";
 #elif defined(__linux__)
     std::string os = "linux";
 #else

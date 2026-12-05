@@ -1,5 +1,6 @@
 #include "mcp_headers.hpp"
 #include <cymcp/http.hpp>
+#include <cymcp/insight.hpp>
 #include <httplib.h>
 namespace cymcp {
 namespace {
@@ -337,6 +338,7 @@ LocalHttpServer::~LocalHttpServer() {
     stop();
 }
 int LocalHttpServer::start(int port) {
+    CYMCP_INSIGHT_SCOPE("CyMCP.Http/LocalHttpServer::start");
     auto& p = *impl_;
     std::lock_guard lock(p.lifecycle);
     if (p.thread.joinable() || port < 0 || port > 65535)
@@ -354,6 +356,7 @@ int LocalHttpServer::start(int port) {
     return actual;
 }
 void LocalHttpServer::stop() noexcept {
+    CYMCP_INSIGHT_SCOPE("CyMCP.Http/LocalHttpServer::stop");
     if (!impl_)
         return;
     std::lock_guard lock(impl_->lifecycle);

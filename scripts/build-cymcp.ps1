@@ -1,4 +1,4 @@
-param([string]$Configuration='Release',[string]$RuntimeIdentifier='win-x64',[string]$CurlRoot=$env:CURL_ROOT,[string]$CurlSource,[switch]$BuildTests)
+param([string]$Configuration='Release',[string]$RuntimeIdentifier='win-x64',[string]$CurlRoot=$env:CURL_ROOT,[string]$CurlSource,[switch]$BuildTests,[switch]$WithoutCodeMode,[switch]$Insight,[string]$QuickJsSource,[string]$CyInsightSource,[string]$BuildDirectory,[string]$Destination)
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent $PSScriptRoot
 if ($RuntimeIdentifier -ne 'win-x64') { throw 'Build this native SDK on its target platform; Windows supports win-x64.' }
@@ -26,9 +26,11 @@ if ($CurlSource) {
     & $cmake --install $curlBuild --config $Configuration
     if ($LASTEXITCODE -ne 0) { throw 'libcurl installation failed.' }
 }
-$build=Join-Path $root 'artifacts/cymcp-build/win-x64'
-$destination=Join-Path $root 'artifacts/cymcp/win-x64'
-$configure=@('-S',(Join-Path $root 'native/CyRevision.CyMcp'),'-B',$build,'-A','x64',"-DCYREVISION_CYMCP_BUILD_TESTS=$($BuildTests.IsPresent.ToString().ToUpperInvariant())")
+$build=if($BuildDirectory){[IO.Path]::GetFullPath($BuildDirectory)}else{Join-Path $root 'artifacts/cymcp-build/win-x64'}
+$destination=if($Destination){[IO.Path]::GetFullPath($Destination)}else{Join-Path $root 'artifacts/cymcp/win-x64'}
+$configure=@('-S',(Join-Path $root 'native/CyRevision.CyMcp'),'-B',$build,'-A','x64',"-DCYREVISION_CYMCP_BUILD_TESTS=$($BuildTests.IsPresent.ToString().ToUpperInvariant())", "-DCYMCP_BUILD_CODE_MODE=$((!$WithoutCodeMode).ToString().ToUpperInvariant())", "-DCYMCP_ENABLE_INSIGHT=$($Insight.IsPresent.ToString().ToUpperInvariant())")
+if($QuickJsSource){$configure+="-DCYMCP_QUICKJS_SOURCE_DIR=$((Resolve-Path -LiteralPath $QuickJsSource).ProviderPath)"}
+if($CyInsightSource){$configure+="-DFETCHCONTENT_SOURCE_DIR_CYINSIGHTLIB=$((Resolve-Path -LiteralPath $CyInsightSource).ProviderPath)"}
 if (-not $CurlRoot) {
     $localCurl=Join-Path $root '.tools/curl/win-x64'
     if (Test-Path -LiteralPath (Join-Path $localCurl 'lib/cmake/CURL/CURLConfig.cmake')) { $CurlRoot=$localCurl }
@@ -45,5 +47,9 @@ if ($LASTEXITCODE -ne 0) { throw 'CyMCPSDK configuration failed.' }
 if ($LASTEXITCODE -ne 0) { throw 'CyMCPSDK compilation failed.' }
 & $cmake --install $build --config $Configuration --prefix $destination --component CyRevisionCyMcp
 if ($LASTEXITCODE -ne 0) { throw 'CyMCPSDK installation failed.' }
+if($BuildTests){
+    & (Join-Path (Split-Path $cmake) 'ctest.exe') --test-dir $build -C $Configuration --output-on-failure --parallel 4
+    if($LASTEXITCODE -ne 0){throw 'CyMCPSDK tests failed.'}
+}
 Write-Output (Join-Path $destination 'CyRevision.CyMcpNative.dll')
 Write-Output "CyMCPSDK $($lock.version), source revision $($lock.revision)"

@@ -27,7 +27,7 @@ const lock=await json(path.join(workspace,'cydoc.lock.json'));
 if(sha(await fs.readFile(path.join(workspace,lock.package)))!==lock.sha256)throw Error('CyDoc package checksum mismatch.');
 const sourceScope=await json(path.join(workspace,'api/source-scope.json'));
 const inputs=[...await files(path.join(workspace,'manual')),...await files(path.join(workspace,'assets')),...await files(path.join(workspace,'api')),
-  ...sourceScope.map(file=>path.join(root,file)),...['build.mjs','reader.html','package.json','package-lock.json','cydoc.lock.json','cydoc.config.json','routes.json','legacy-aliases.json'].map(file=>path.join(workspace,file)),path.join(root,'Directory.Build.props')];
+  ...sourceScope.map(file=>path.join(root,file)),...['build.mjs','reader.html','internal/AutomationAI.md','package.json','package-lock.json','cydoc.lock.json','cydoc.config.json','routes.json','legacy-aliases.json'].map(file=>path.join(workspace,file)),path.join(root,'Directory.Build.props')];
 const inputDigest=sha(Buffer.concat(await Promise.all([...new Set(inputs)].sort().map(async file=>Buffer.concat([Buffer.from(posix(path.relative(root,file))+'\0'),textExtensions.has(path.extname(file))?Buffer.from(await read(file)):await fs.readFile(file)])))));
 const stampFile=path.join(workspace,'export.lock.json'),current=await json(stampFile).catch(()=>null);
 async function intact(){
@@ -61,6 +61,14 @@ try{
   execFileSync(process.execPath,[path.join(dependency,'tools/cli.mjs'),check?'check':'build',configFile],{cwd:workspace,stdio:'inherit'});
 }finally{await fs.unlink(configFile).catch(()=>{});}
 await fs.copyFile(path.join(workspace,'reader.html'),path.join(output,'Documentation.html'));
+// Textual MCP resources are separate from the human reader's search/navigation.
+await fs.copyFile(path.join(workspace,'internal/AutomationAI.md'),path.join(output,'AutomationAI.md'));
+const publicManual=await json(path.join(output,'DocData/manifest.json'));
+for(const language of ['en','fr']){
+  // Export only pages accepted by CyDoc, including its audience/locale filters.
+  const text=publicManual.pages.filter(page=>page.locale===language).map(page=>'# '+page.title+'\n\nRoute: #/'+language+'/'+page.id+'\n\n'+page.text).join('\n\n---\n\n');
+  await write(path.join(output,`Manual.${language}.md`),text+'\n');
+}
 await fs.copyFile(path.join(dependency,'LICENSE'),path.join(output,'DocData/CyDoc-LICENSE.txt'));
 await write(path.join(output,'DocData/CyDoc-SOURCE.txt'),'CyDoc '+lock.version+'\n'+lock.repository+'\nRevision '+lock.revision+'\nModules: '+lock.modules.join(', ')+'\n');
 await write(path.join(output,'DocData/routes.json'),JSON.stringify(await json(path.join(workspace,'routes.json')),null,2)+'\n');

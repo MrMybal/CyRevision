@@ -5,11 +5,11 @@ description: Configure the integrated assistant, automate real project operation
 section: Workflows / Code and assets
 parent: code-and-ai
 order: 25
-revision: 4
+revision: 6
 ---
 
 ## Architecture {#architecture}
-CyRevision compiles CyMCPSDK 0.7.5 (development revision `35d2d4fd85982d3d0ba278594e85fa37f325b4f2`) from the source snapshot pinned in `native/cymcp.lock.json`. Core, Platform, Http, MCP and AI are linked into the native bridge. Local is not needed: existing Ollama and LM Studio endpoints can be used without embedding a model runtime. ChatUI requires newer CyUI composer/transcript APIs than the application's pinned CyUI; the existing Avalonia and ImGui interfaces therefore render SDK Conversation events. Existing assistants, MCP profiles and launch options remain available. CyToolsCore was not present.
+CyRevision compiles CyMCPSDK 0.8.0 (development revision `721df76c33e49d7d7b05bb55dc388e2b2207184b`) from the source snapshot pinned in `native/cymcp.lock.json`. Core, Platform, Http, MCP and AI are linked into the native bridge. Local is not needed: existing Ollama and LM Studio endpoints can be used without embedding a model runtime. ChatUI requires newer CyUI composer/transcript APIs than the application's pinned CyUI; the existing Avalonia and ImGui interfaces therefore render SDK Conversation events. Existing assistants, MCP profiles and launch options remain available. CyToolsCore was not present.
 
 One project-bound registry calls the actual application services. Chat, the console companion and external MCP share its validation, permissions and handlers. Headless operations cover Git/LFS, files, code search and backups. The open desktop also exposes its reviewed workflows through `app.*`: PR/CI, synchronization, VPN/Swarm, members, files/chat, builds, plugins, engine integrations and preferences. These live bindings use the same view-model actions and preference service as the GUI, not a separate simulated implementation. Live operations require `--instance`; they are unavailable in a headless process.
 
@@ -99,7 +99,7 @@ The last command starts a headless loopback instance, not the open GUI. Keep it 
 The running HTTP server also publishes `/.well-known/cymcp` without a token in every profile. It contains only the application name, SDK server version, `/mcp` path and `requiresToken` flag. CyMCPHub owns local port scanning; CyRevision does not scan ports. Free and Local controlled are identified as active; Token only and Protected are identified as requiring authentication. Discovery does not enumerate tools. `/mcp` accepts MCP JSON-RPC only; SDK/CLI requests keep their existing profile permissions on `/v1`.
 
 ## External tools {#remote-tools}
-Reuse the selected external server configuration in the MCP tab. Enable project MCP and the server, and enter exact allowed tool names; the deny list wins. Connect selected MCP profile registers only that whitelist with stable `remote_…` names. Local controlled and Protected additionally require external-tool/write/network grants and confirmation for every forwarded call, including reads. Free and Token only do not ask for those extra grants or confirmations. Disabled/unconfigured servers and tools remain unavailable. Restart the SDK to replace a connection.
+Reuse the selected external server configuration in the MCP tab. Enable project MCP and the server, and enter exact allowed tool names; the deny list wins. Connect selected MCP profile registers only that whitelist with stable `remote.…` names. Local controlled and Protected additionally require external-tool/write/network grants and confirmation for every forwarded call, including reads. Free and Token only do not ask for those extra grants or confirmations. Disabled/unconfigured servers and tools remain unavailable. Restart the SDK to replace a connection.
 
 STDIO arguments are one per line, with configured working directory and environment overrides/forwarded names. HTTP uses a bearer-token environment name. Configured startup/tool timeouts bound SDK requests. Custom HTTP headers and OAuth/ChatGPT authentication are not implemented in this adapter: the original integrations remain available, and unsupported authentication/headers are rejected. Controlled profiles ask for approval instead of using legacy automatic approval overrides. An external error is returned as a tool error to the assistant, not a successful result.
 
@@ -129,3 +129,15 @@ dotnet test CyRevision.sln -c Release
 The integration fixtures use real application services, disposable Git repositories, a local bare remote and simulated local model/GitHub API servers. Tests exercise confirmed checkout, merge/conflict recovery, PR comment/merge, CI cancellation, preferences, stale targets and grant revocation. Catalogue tests classify every public UI action as reviewed or host-only. They do not certify real provider accounts, production CI, operating-system VPN/firewall changes or every external plugin installation. Windows x64 is the exercised platform; Linux/macOS native builds still need platform testing.
 
 [Existing AI workflows](doc:code-and-ai) · [Existing MCP policy](doc:mcp-policy)
+
+## Discovery, result filtering and documentation {#discovery-080}
+
+In MCP and optimizations, enable **Embedded Code Mode**, **Documentation on demand** or **CyInsight application trace**, then choose **Restart SDK runtime**. Embedded Code Mode and Documentation on demand are enabled by default. CyInsight tracing remains off. Code Mode requires a compatible runtime build; tracing requires a build with CyInsight enabled.
+
+Use `cy_tools_search` with `view:"categories"` to list API groups and function counts, then select a `category` and optional `query`. Load the selected schema with `cy_tools_describe`. `cy_tools_call` accepts `grep:{text,ignore_case,limit,context_lines}`; continue with `cy_resources_grep`, the retained `resource.uri`, `nextCursor` and identical search options. The command runs once, even when it changes the project. This result filter uses the native SDK and needs no external grep executable.
+
+With Code Mode enabled, `cy_tools_execute` accepts an async JavaScript function body and optional `input`. Chain `await tools.call(...)` calls and return selected fields. JavaScript runs inside the application; no Node.js or auxiliary process is required. Errors and cancellation do not undo completed operations.
+
+The documentation option exposes `view:"documentation"`, AI guides, the full CyDoc reader and readable English/French manual text resources. Discovery loads metadata only. Use `cy_resources_read` for `readable:true` entries and follow manifests/chunks. Other links require a client reader; they are not downloaded by the application.
+
+The CLI offers `tool NAME --arguments-file JSON_FILE`, `--code-mode`, `--no-code-mode`, `--documentation`, `--no-documentation`, `--insight` and `--sdk-options-file JSON_FILE`. Use `--instance` or a persistent MCP session to retain result handles across calls. Codex app-server/API connections attach gateway tools directly. Codex-exec, Claude Code and ACP agents use their native MCP configuration connected to the application endpoint.

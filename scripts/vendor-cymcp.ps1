@@ -1,4 +1,4 @@
-param([string]$Source = '../CyMCPSDK', [string]$Revision = '35d2d4fd85982d3d0ba278594e85fa37f325b4f2', [switch]$Update)
+param([string]$Source = '../CyMCPSDK', [string]$Revision = '721df76c33e49d7d7b05bb55dc388e2b2207184b', [switch]$Update)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 if ($Revision -notmatch '^[0-9a-f]{40}$') { throw 'Use a full exact CyMCPSDK commit.' }
@@ -28,9 +28,21 @@ if (Test-Path -LiteralPath $target) {
 }
 $archive = Join-Path $root 'artifacts/cymcp-source.zip'
 New-Item -ItemType Directory -Path (Split-Path -Parent $archive) -Force | Out-Null
-& git -c "safe.directory=$($sourcePath.Replace('\', '/'))" -C $sourcePath archive --format=zip --output $archive $Revision CMakeLists.txt include src cmake third_party LICENSE THIRD_PARTY_NOTICES.md README.md VERSION.md
+& git -c "safe.directory=$($sourcePath.Replace('\', '/'))" -C $sourcePath archive --format=zip --output $archive $Revision CMakeLists.txt include src cmake third_party tests examples/chat_app/commands.hpp Docs Documentation/DocAI.md LICENSE THIRD_PARTY_NOTICES.md README.md README.fr.md VERSION.md VERSION.fr.md
 if ($LASTEXITCODE -ne 0) { throw 'SDK snapshot failed.' }
-Expand-Archive -LiteralPath $archive -DestinationPath $target -Force
+# Overwrite in place: Expand-Archive -Force deletes existing files first, which
+# needlessly requires delete permission in managed workspaces.
+$target = [IO.Path]::GetFullPath($target)
+$zip = [IO.Compression.ZipFile]::OpenRead($archive)
+try {
+    foreach ($entry in $zip.Entries) {
+        $destination = [IO.Path]::GetFullPath((Join-Path $target $entry.FullName))
+        if (-not $destination.StartsWith($target + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) { throw 'Invalid archive path.' }
+        if ($entry.Name.Length -eq 0) { continue }
+        [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($destination)) | Out-Null
+        [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $destination, $true)
+    }
+} finally { $zip.Dispose() }
 $hashes = [ordered]@{}
 Get-ChildItem -LiteralPath $target -File -Recurse | Sort-Object FullName | ForEach-Object {
     $relative = [IO.Path]::GetRelativePath($target, $_.FullName).Replace('\', '/')
@@ -38,6 +50,6 @@ Get-ChildItem -LiteralPath $target -File -Recurse | Sort-Object FullName | ForEa
 }
 $versionMatch = [regex]::Match((Get-Content -LiteralPath (Join-Path $target 'CMakeLists.txt') -Raw), 'project\(CyMCPSDK VERSION ([0-9.]+) ')
 if (-not $versionMatch.Success) { throw 'Cannot read the SDK source version.' }
-$manifest = [ordered]@{version=$versionMatch.Groups[1].Value;revision=$Revision;repository='https://github.com/MrMybal/CyMCPSDK';modules=@('Core','Platform','Http','MCP','AI');files=$hashes}
+$manifest = [ordered]@{version=$versionMatch.Groups[1].Value;revision=$Revision;repository='https://github.com/MrMybal/CyMCPSDK';modules=@('Core','Platform','Http','MCP','AI','CodeMode (optional)','Insight (optional)');files=$hashes}
 [IO.File]::WriteAllText((Join-Path $root 'native/cymcp.lock.json'), ($manifest | ConvertTo-Json -Depth 6) + "`n", [Text.UTF8Encoding]::new($false))
 Write-Output "CyMCPSDK snapshot: $Revision"

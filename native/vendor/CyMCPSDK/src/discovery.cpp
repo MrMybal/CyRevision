@@ -3,6 +3,7 @@
 #include <cstdlib>
 #include <cwctype>
 #include <cymcp/ai.hpp>
+#include <cymcp/insight.hpp>
 #include <fstream>
 #include <future>
 #ifdef _WIN32
@@ -406,6 +407,7 @@ std::string default_model(const Json& input) {
 
 std::vector<DiscoveredConnection> ProviderRegistry::discover(const DiscoveryOptions& options,
                                                              const CallContext& context) const {
+    CYMCP_INSIGHT_SCOPE("CyMCP.AI/ProviderRegistry::discover");
     if (options.probe_timeout.count() < 1 || options.probe_timeout > std::chrono::seconds(10))
         throw Error("InvalidOptions", "Discovery timeout must be between 1 ms and 10 seconds");
     std::vector<ProviderDescriptor> descriptors;

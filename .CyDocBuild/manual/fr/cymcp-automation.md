@@ -5,11 +5,11 @@ description: Configurer l'assistant intégré, piloter les opérations réelles 
 section: Parcours / Code et ressources
 parent: code-and-ai
 order: 25
-sourceRevision: 4
+sourceRevision: 6
 ---
 
 ## Architecture {#architecture}
-CyRevision compile les sources CyMCPSDK 0.7.5 (révision de développement `35d2d4fd85982d3d0ba278594e85fa37f325b4f2`), épinglées dans `native/cymcp.lock.json`. Modules retenus : Core, Platform, Http, MCP et AI. Local est inutile pour contacter des installations Ollama/LM Studio existantes. ChatUI exige des API composer/transcript absentes du CyUI épinglé : les interfaces Avalonia et ImGui affichent donc les événements du service Conversation. Les anciens assistants, profils MCP et options de lancement sont conservés. CyToolsCore était absent.
+CyRevision compile les sources CyMCPSDK 0.8.0 (révision de développement `721df76c33e49d7d7b05bb55dc388e2b2207184b`), épinglées dans `native/cymcp.lock.json`. Modules retenus : Core, Platform, Http, MCP et AI. Local est inutile pour contacter des installations Ollama/LM Studio existantes. ChatUI exige des API composer/transcript absentes du CyUI épinglé : les interfaces Avalonia et ImGui affichent donc les événements du service Conversation. Les anciens assistants, profils MCP et options de lancement sont conservés. CyToolsCore était absent.
 
 Le même registre lié au projet appelle les vrais services de l'application depuis le chat, le CLI et MCP. Le mode autonome couvre Git/LFS, fichiers, recherche et sauvegardes. L'instance graphique expose aussi ses parcours validés via `app.*` : PR/CI, synchronisation, VPN/Swarm, membres, fichiers/chat, builds, plugins, intégrations moteurs et préférences. Ces outils appellent les mêmes actions et services que l'interface, sans simulation séparée. Les opérations graphiques nécessitent `--instance` et n'existent pas en mode autonome.
 
@@ -86,7 +86,7 @@ La dernière commande crée un serveur autonome, pas une connexion à l'interfac
 Le serveur HTTP actif publie aussi `/.well-known/cymcp` sans jeton dans tous les profils. Cette annonce contient uniquement le nom de l’application, la version du serveur SDK, le chemin `/mcp` et le booléen `requiresToken`. CyMCPHub gère le scan des ports locaux ; CyRevision ne scanne aucun port. Free et Local contrôlé sont identifiés comme actifs ; Jeton seul et Protégé comme exigeant une authentification. La découverte n’énumère aucun outil. `/mcp` accepte uniquement JSON-RPC MCP ; les requêtes SDK/CLI conservent leurs permissions de profil sur `/v1`.
 
 ## Outils externes {#remote-tools}
-Réutilisez la configuration du serveur externe sélectionné dans MCP. Activez projet MCP et serveur puis indiquez des noms exacts autorisés ; la liste interdite prévaut. Connect selected MCP profile enregistre uniquement cette liste sous des noms stables `remote_…`. Local contrôlé et Protégé exigent aussi droits outils externes/écriture/réseau et confirmation de chaque appel, même en lecture. Free et Jeton seul n'exigent pas ces accords supplémentaires. Les serveurs/outils désactivés ou non configurés restent indisponibles. Redémarrez le SDK pour remplacer une connexion.
+Réutilisez la configuration du serveur externe sélectionné dans MCP. Activez projet MCP et serveur puis indiquez des noms exacts autorisés ; la liste interdite prévaut. Connect selected MCP profile enregistre uniquement cette liste sous des noms stables `remote.…`. Local contrôlé et Protégé exigent aussi droits outils externes/écriture/réseau et confirmation de chaque appel, même en lecture. Free et Jeton seul n'exigent pas ces accords supplémentaires. Les serveurs/outils désactivés ou non configurés restent indisponibles. Redémarrez le SDK pour remplacer une connexion.
 
 STDIO : arguments un par ligne, dossier et environnement configurés. HTTP : nom de variable bearer. Les délais configurés de démarrage/appel bornent les requêtes SDK. En-têtes HTTP personnalisés et authentification OAuth/ChatGPT ne sont pas implémentés dans cet adaptateur. Les intégrations précédentes subsistent ; authentification/en-têtes non supportés sont refusés. Les profils contrôlés demandent confirmation plutôt que de reprendre les exceptions d'approbation automatique. Une erreur distante arrive à l'assistant comme erreur d'outil.
 
@@ -114,3 +114,15 @@ dotnet test CyRevision.sln -c Release
 Ces tests utilisent les vrais services, des dépôts Git jetables, un remote bare local et des serveurs modèle/API GitHub simulés localement. Ils exercent checkout, merge/récupération de conflit, commentaire/merge PR, annulation CI, préférences, cibles périmées et révocation des droits. Des tests classent chaque action UI publique comme validée ou réservée à l'hôte. Ils ne certifient pas les comptes réels, la CI de production, les changements VPN/pare-feu de l'OS ni chaque installation externe de plugin. Plateforme exercée : Windows x64 ; Linux/macOS restent à tester sur leurs plateformes.
 
 [Parcours IA existants](doc:code-and-ai) · [Politique MCP existante](doc:mcp-policy)
+
+## Découverte, filtrage des résultats et documentation {#discovery-080}
+
+Dans MCP and optimizations, activez **Code Mode embarqué**, **Documentation à la demande** ou **Trace applicative CyInsight**, puis choisissez **Restart SDK runtime**. Le Code Mode embarqué et la documentation à la demande sont activés par défaut. Les traces CyInsight restent désactivées. Code Mode exige une compilation compatible ; les traces exigent une compilation avec CyInsight.
+
+Utilisez `cy_tools_search` avec `view:"categories"` pour lister les groupes de l’API et leurs nombres de fonctions, puis sélectionnez `category` et éventuellement `query`. Chargez le schéma choisi avec `cy_tools_describe`. `cy_tools_call` accepte `grep:{text,ignore_case,limit,context_lines}` ; poursuivez avec `cy_resources_grep`, le `resource.uri` conservé, `nextCursor` et les mêmes options. La commande s’exécute une seule fois, même si elle modifie le projet. Ce filtre utilise le SDK natif, sans exécutable grep externe.
+
+Avec Code Mode, `cy_tools_execute` accepte le corps d’une fonction JavaScript asynchrone et un `input` facultatif. Enchaînez des appels `await tools.call(...)` et retournez les champs utiles. JavaScript s’exécute dans l’application, sans Node.js ni processus auxiliaire. Une erreur ou une annulation n’annule pas les opérations déjà terminées.
+
+L’option documentaire expose `view:"documentation"`, les guides IA, le lecteur CyDoc complet et les ressources textuelles lisibles du manuel anglais/français. La découverte charge uniquement les métadonnées. Utilisez `cy_resources_read` pour les entrées `readable:true`, puis suivez les manifestes et morceaux. Les autres liens nécessitent un lecteur côté client ; l’application ne les télécharge pas.
+
+Le CLI propose `tool NAME --arguments-file JSON_FILE`, `--code-mode`, `--no-code-mode`, `--documentation`, `--no-documentation`, `--insight` et `--sdk-options-file JSON_FILE`. Utilisez `--instance` ou une session MCP persistante pour conserver les résultats entre les appels. Codex app-server et les API reçoivent directement les outils du gateway. Codex-exec, Claude Code et les agents ACP utilisent leur configuration MCP native reliée au point d’accès de l’application.

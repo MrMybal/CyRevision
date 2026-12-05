@@ -1,0 +1,47 @@
+# Compile only the interpreter core into our archive: no qjs CLI, libc modules,
+# additional process, runtime DLL or installed QuickJS package is needed.
+enable_language(C)
+set(CYMCP_QUICKJS_SOURCE_DIR "" CACHE PATH "Optional QuickJS-NG 0.18.0 source checkout")
+if(CYMCP_QUICKJS_SOURCE_DIR)
+  set(cymcp_qjs_source "${CYMCP_QUICKJS_SOURCE_DIR}")
+else()
+  include(FetchContent)
+  FetchContent_Declare(cymcp_quickjs
+    GIT_REPOSITORY https://github.com/quickjs-ng/quickjs.git
+    GIT_TAG d7215b0ad3fc2c562e8317fd9bca058fd4863804
+    GIT_SUBMODULES ""
+    SOURCE_SUBDIR cymcp-no-upstream-targets)
+  FetchContent_MakeAvailable(cymcp_quickjs)
+  set(cymcp_qjs_source "${cymcp_quickjs_SOURCE_DIR}")
+endif()
+foreach(source quickjs.c dtoa.c libregexp.c libunicode.c quickjs.h LICENSE)
+  if(NOT EXISTS "${cymcp_qjs_source}/${source}")
+    message(FATAL_ERROR "CYMCP_QUICKJS_SOURCE_DIR must contain QuickJS-NG sources (${source} missing)")
+  endif()
+endforeach()
+add_library(cymcp_js_engine OBJECT
+  "${cymcp_qjs_source}/quickjs.c" "${cymcp_qjs_source}/dtoa.c"
+  "${cymcp_qjs_source}/libregexp.c" "${cymcp_qjs_source}/libunicode.c")
+target_compile_features(cymcp_js_engine PRIVATE c_std_11)
+target_compile_definitions(cymcp_js_engine PRIVATE _GNU_SOURCE QUICKJS_NG_BUILD)
+set_target_properties(cymcp_js_engine PROPERTIES POSITION_INDEPENDENT_CODE ON C_VISIBILITY_PRESET hidden)
+if(MSVC)
+  target_compile_options(cymcp_js_engine PRIVATE /experimental:c11atomics /wd4996)
+  target_compile_definitions(cymcp_js_engine PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0601)
+endif()
+cymcp_module(cymcp_code_mode CodeMode src/code_mode.cpp $<TARGET_OBJECTS:cymcp_js_engine>)
+target_include_directories(cymcp_code_mode SYSTEM PRIVATE "${cymcp_qjs_source}")
+target_link_libraries(cymcp_code_mode PUBLIC CyMCP::Core)
+target_compile_definitions(cymcp_code_mode PUBLIC CYMCP_HAS_CODE_MODE=1)
+if(UNIX)
+  target_link_libraries(cymcp_code_mode PRIVATE m)
+endif()
+install(FILES "${cymcp_qjs_source}/LICENSE" DESTINATION ${CMAKE_INSTALL_DATADIR}/CyMCPSDK/licenses RENAME QuickJS-NG-MIT.txt)
+if(CYMCP_BUILD_TESTS)
+  enable_testing()
+  add_executable(cymcp_code_mode_tests tests/code_mode_tests.cpp)
+  target_link_libraries(cymcp_code_mode_tests PRIVATE CyMCP::CodeMode)
+  target_compile_options(cymcp_code_mode_tests PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/utf-8>)
+  add_test(NAME code_mode COMMAND cymcp_code_mode_tests)
+  set_tests_properties(code_mode PROPERTIES TIMEOUT 45)
+endif()

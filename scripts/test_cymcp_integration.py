@@ -58,7 +58,7 @@ class Model(http.server.BaseHTTPRequestHandler):
         self.requests.append(body)
         messages = body.get("messages", [])
         prompt = next((str(m.get("content", "")) for m in reversed(messages) if m["role"] == "user"), "")
-        if messages[-1]["role"] == "tool":
+        if messages and messages[-1]["role"] == "tool":
             chunks = [{"content": "Tool "}, {"content": "finished."}]
         elif "WRITE" in prompt:
             chunks = [{"tool_calls": [{"index": 0, "id": "fixture-call", "type": "function", "function": {"name": "cy_tools_call", "arguments": json.dumps({"name": "file.write", "arguments": {"path": "assistant.txt", "text": "assistant fixture\n", "expectedSha256": "missing"}})}}]}]
@@ -137,7 +137,7 @@ def run(cli):
         def tool(name, arguments): return rpc("tools/call", dict(name=name, arguments=arguments))
         try:
             check("protocolVersion" in rpc("initialize", {"protocolVersion": "2025-11-25", "capabilities": {}, "clientInfo": {"name": "fixture", "version": "1"}})["result"], "MCP initialize")
-            check(len(rpc("tools/list")["result"]["tools"]) == 5, "MCP compact discovery")
+            check(len(rpc("tools/list")["result"]["tools"]) == 6, "MCP compact discovery with default Code Mode")
             large = payload(tool("cy_tools_call", {"name": "file.read", "arguments": {"path": "large.txt", "length": 131072}}))
             resource = large["resource"]; uri = resource["uri"]
             manifest = payload(tool("cy_resources_read", {"uri": uri}))
@@ -165,7 +165,7 @@ def run(cli):
         metrics = (profile / "automation/performance.jsonl").read_text(encoding="utf-8")
         check("large fixture" not in metrics and "SYNTHETIC_PRIVATE_MARKER" not in metrics and "bytesBase64" not in metrics, "metadata-only measurements")
         endpoint = work / "endpoint.json"
-        server = JsonProcess([str(cli), "serve", *common, "--endpoint-file", str(endpoint), "--full-discovery"])
+        server = JsonProcess([str(cli), "serve", *common, "--endpoint-file", str(endpoint), "--full-discovery", "--no-code-mode", "--no-documentation"])
         try:
             server.receive(); descriptor = json.loads(endpoint.read_text())
             check(call("invoke", "git.status", "--instance", str(endpoint))[-1]["result"]["value"]["currentBranch"] == "main", "CLI attaches real instance")
@@ -193,11 +193,11 @@ def run(cli):
             call(*chat, "--text", "hello", "--history-id", "context-test", "--restore-history", "--context-bytes", "1200")
             history = (profile / "automation/conversations/context-test.json").read_text()
             check(long_prompt in history and long_prompt not in json.dumps(Model.requests[-1]), "API context reduced while complete history retained")
-            call(*chat, "--text", "CANCEL fixture", "--timeout-ms", "800", "--history-id", "cancel-test", code=130)
+            call(*chat, "--text", "CANCEL fixture", "--timeout-ms", "5000", "--history-id", "cancel-test", code=130)
             check((profile / "automation/conversations/cancel-test.json").exists(), "cancelled session persisted")
             remote_config = work / "remote.json"
             remote_config.write_text(json.dumps({"id": "fixture-peer", "url": descriptor["url"] + "/mcp", "tokenEnvironment": "CYREVISION_FIXTURE_TOKEN", "allowedTools": ["file.read"]}))
-            Model.remote = "remote_" + hashlib.sha256(b"fixture-peer/file.read").hexdigest()[:24]
+            Model.remote = "remote." + hashlib.sha256(b"fixture-peer/file.read").hexdigest()[:24]
             os.environ["CYREVISION_FIXTURE_TOKEN"] = descriptor["token"]
             approval.write_text(json.dumps({"operation": Model.remote, "arguments": {"path": "notes.txt"}}))
             remote_rows = call(*chat, "--text", "REMOTE fixture", "--allow-network", "--remote-config-file", str(remote_config), "--approval-file", str(approval))

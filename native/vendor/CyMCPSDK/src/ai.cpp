@@ -1,6 +1,7 @@
 #include "provider_error.hpp"
 #include <algorithm>
 #include <cymcp/ai.hpp>
+#include <cymcp/insight.hpp>
 #include <cymcp/performance.hpp>
 #include <cymcp/resources.hpp>
 #include <limits>
@@ -90,6 +91,7 @@ void HttpChatProvider::validate_user_content(const Json& content) const {
     detail::content_for(content, detail::ContentFormat::ChatCompletions);
 }
 void HttpChatProvider::connect(const CallContext& context) {
+    CYMCP_INSIGHT_SCOPE("CyMCP.AI/HttpChatProvider::connect");
     context.cancellation.check();
     parse_url(options_.base_url);
 }
@@ -117,6 +119,7 @@ Session HttpChatProvider::start_session(std::string model, std::string resume,
     return {random_token(16), std::move(model)};
 }
 ChatResult HttpChatProvider::send(Session& session, Json& messages, const CallContext& input) {
+    CYMCP_INSIGHT_SCOPE("CyMCP.AI/HttpChatProvider::send");
     auto context = input;
     if (options_.turn_timeout.count() > 0)
         context.cancellation.deadline =
@@ -362,6 +365,7 @@ Conversation::Conversation(std::shared_ptr<Provider> provider, std::string model
 }
 void Conversation::connect(std::string resume, const CallContext& input, bool automatic_model,
                            Json* models) {
+    CYMCP_INSIGHT_SCOPE("CyMCP.AI/Conversation::connect");
     auto& s = *state_;
     auto context = reserve(input);
     struct Release {
@@ -485,6 +489,7 @@ ChatResult Conversation::send(Json content, const CallContext& original) {
 }
 ChatResult Conversation::send_reserved(Json content, const CallContext& context,
                                        Clock::time_point started) {
+    CYMCP_INSIGHT_SCOPE("CyMCP.AI/Conversation::send_reserved");
     auto& s = *state_;
     struct Release {
         State& state;
@@ -862,6 +867,7 @@ Json Conversation::checkpoint() const {
             {"metrics", s.metrics}};
 }
 void Conversation::restore(const Json& snapshot, const CallContext& input) {
+    CYMCP_INSIGHT_SCOPE("CyMCP.AI/Conversation::restore");
     auto context = reserve(input);
     auto& s = *state_;
     struct Release {
@@ -1004,6 +1010,7 @@ void Conversation::restore(const Json& snapshot, const CallContext& input) {
     }
 }
 void Conversation::reconnect(const CallContext& context) {
+    CYMCP_INSIGHT_SCOPE("CyMCP.AI/Conversation::reconnect");
     restore(checkpoint(), context);
 }
 } // namespace cymcp

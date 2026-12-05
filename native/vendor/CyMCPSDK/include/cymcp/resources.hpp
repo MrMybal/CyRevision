@@ -18,6 +18,12 @@ struct ResourceOptions {
     std::filesystem::path disk_directory; // absent = no disk I/O
     std::size_t max_disk_bytes = 1024ULL * 1024 * 1024, spool_threshold = 1024 * 1024;
 };
+struct ResourceGrepOptions {
+    std::string text, uri, cursor; // empty uri searches public resources only
+    bool ignore_case = false;      // ASCII case folding; text is always literal
+    std::size_t limit = 50, context_lines = 0;
+    void validate() const;
+};
 class ResourceRegistry {
     struct Impl;
     std::unique_ptr<Impl> impl_;
@@ -39,6 +45,11 @@ class ResourceRegistry {
     // Literal, streaming grep over registered text snapshots; no filesystem traversal.
     Json grep(std::string text, bool ignore_case = false, std::string cursor = {},
               const CallContext& = {});
+    // A URI scopes the search to one public snapshot or a private retained result.
+    // Pages contain at most limit matches, with bounded UTF-8 excerpts and source links.
+    Json grep(const ResourceGrepOptions&, const CallContext& = {});
+    // Retains a result once (raw text for strings, pretty JSON otherwise), then greps it.
+    Json grep_result(const Json&, const ResourceGrepOptions&, const CallContext& = {});
     // Retained result handles are private to context.principal, expire and are bounded in memory.
     Json store(std::string bytes, std::string mime_type, const CallContext& = {},
                bool binary = false);
@@ -50,10 +61,20 @@ class ResourceRegistry {
     std::size_t stored_bytes() const;
     Json storage_stats() const;
 };
+struct DocumentationLink {
+    std::string id, title, uri;
+    std::string kind = "app", format = "link"; // kind: ai or app; format is host-defined
+    std::string mime_type, description, language, version;
+};
 struct ToolGatewayOptions {
     std::size_t page_size = 20, inline_bytes = 16 * 1024;
     ResourceOptions resources;
+    // Empty = disabled. Metadata only; no file/network reads or format-specific runtime.
+    std::vector<DocumentationLink> documentation;
 };
+// cy_tools_search supports view=categories (names/counts) and exact category filters.
+// Categories use the name prefix before the first dot; unprefixed names use general.
+// Optional view=documentation lists configured AI/app links, without loading their contents.
 // Callable tools: cy_tools_search, cy_tools_describe, cy_tools_call,
 // cy_resources_read and cy_resources_grep. Can be passed to MCP or any provider's tools field; the
 // target policy remains authoritative.

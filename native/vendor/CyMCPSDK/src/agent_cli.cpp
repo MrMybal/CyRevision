@@ -1,4 +1,5 @@
 #include <cymcp/ai.hpp>
+#include <cymcp/insight.hpp>
 #include <sstream>
 namespace cymcp {
 namespace {
@@ -79,6 +80,7 @@ CallContext AgentCliProvider::begin(const CallContext& input, std::chrono::milli
     return context;
 }
 void AgentCliProvider::connect(const CallContext& input) {
+    CYMCP_INSIGHT_SCOPE("CyMCP.AI/AgentCliProvider::connect");
     std::lock_guard lock(mutex_);
     connected_ = false;
     auto context = begin(input, options_.connect_timeout);
@@ -148,6 +150,7 @@ Session AgentCliProvider::start_session(std::string model, std::string resume,
     return {std::move(resume), std::move(model)};
 }
 ChatResult AgentCliProvider::send(Session& session, Json& messages, const CallContext& input) {
+    CYMCP_INSIGHT_SCOPE("CyMCP.AI/AgentCliProvider::send");
     std::lock_guard lock(mutex_);
     if (!connected_)
         throw Error("InvalidState", "Connect CLI first");

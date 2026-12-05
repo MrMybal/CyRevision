@@ -3,6 +3,7 @@
 #include <cctype>
 #include <cymcp/content.hpp>
 #include <cymcp/http.hpp>
+#include <cymcp/insight.hpp>
 #include <fstream>
 namespace cymcp {
 namespace {
@@ -94,6 +95,7 @@ void validate_content(const Json& content) {
 }
 Json attachment_from_file(const std::filesystem::path& path, std::string type,
                           std::size_t max_bytes) {
+    CYMCP_INSIGHT_SCOPE("CyMCP.AI/attachment_from_file");
     if (!max_bytes || max_bytes > 128 * 1024 * 1024)
         throw Error("InvalidOptions", "Attachment byte limit must be between 1 and 128 MiB");
     if (std::filesystem::is_symlink(std::filesystem::symlink_status(path)) ||

@@ -1,9 +1,11 @@
+#include "http_stream.hpp"
+#include "http_transfer.hpp"
 #include <algorithm>
 #include <cctype>
-#include <cymcp/http.hpp>
 #include <curl/curl.h>
+#include <cymcp/http.hpp>
+#include <cymcp/insight.hpp>
 #include <limits>
-#include "http_stream.hpp"
 namespace cymcp {
 Url parse_url(const std::string& input) {
     if (input.size() > 8192 ||
@@ -90,6 +92,7 @@ void validate_request(const HttpRequest& r) {
 } // namespace
 HttpResponse HttpClient::perform(const HttpRequest& request, const Cancellation& input,
                                  ChunkSink sink) const {
+    CYMCP_INSIGHT_SCOPE("CyMCP.Http/HttpClient::perform");
     validate_request(request);
     auto url = parse_url(request.url);
     Cancellation cancel = input;
@@ -239,25 +242,15 @@ HttpResponse HttpClient::perform(const HttpRequest& request, const Cancellation&
     } transfer{curl_multi_init(), handle};
     if (!transfer.multi || curl_multi_add_handle(transfer.multi, handle) != CURLM_OK)
         throw Error("NetworkError", "Cannot initialize HTTP transfer");
-    int running = 0;
-    do {
-        cancel.check();
-        auto now = Clock::now();
-        auto deadline = cancel.deadline;
-        if (request.idle_timeout.count() > 0) {
-            auto last = Clock::time_point(Clock::duration(last_activity.load()));
-            deadline = std::min(deadline, last + request.idle_timeout);
-            if (now >= deadline)
-                throw Error("Timeout", "HTTP connection stayed silent beyond its idle timeout");
-        }
-        if (curl_multi_perform(transfer.multi, &running) != CURLM_OK)
-            throw Error("NetworkError", "HTTP transfer failed");
-        if (running) {
-            auto wait = std::chrono::milliseconds(40);
-            if (deadline != Clock::time_point::max())
-                wait = std::clamp(
-                    std::chrono::ceil<std::chrono::milliseconds>(deadline - Clock::now()),
-                    std::chrono::milliseconds(0), wait);
+    detail::poll_http_transfer(
+        request.idle_timeout, cancel, last_activity,
+        [&] {
+            int running = 0;
+            if (curl_multi_perform(transfer.multi, &running) != CURLM_OK)
+                throw Error("NetworkError", "HTTP transfer failed");
+            return running != 0;
+        },
+        [&](std::chrono::milliseconds wait) {
 #if LIBCURL_VERSION_NUM >= 0x074200
             auto status = curl_multi_poll(transfer.multi, nullptr, 0,
                                           static_cast<int>(wait.count()), nullptr);
@@ -270,8 +263,8 @@ HttpResponse HttpClient::perform(const HttpRequest& request, const Cancellation&
 #endif
             if (status != CURLM_OK)
                 throw Error("NetworkError", "Cannot poll HTTP transfer");
-        }
-    } while (running);
+        },
+        [] { return Clock::now(); });
     if (state.error) {
         try {
             std::rethrow_exception(state.error);
